@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的账户</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Microsoft YaHei', Arial, sans-serif; background:#e4e9f5; }
+    .stage { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width: 100%; max-width: 720px; background:#fff; border:1px solid #e5e7eb; border-radius:18px; box-shadow:0 10px 30px rgba(0,0,0,.08); padding:48px 28px; text-align:center; }
+    .title { font-size:28px; color:#111827; margin:10px 0 24px; }
+    .username { font-size:22px; color:#111827; letter-spacing:1px; }
+    .muted { color:#6b7280; margin-top:6px; }
+    .actions { margin-top:28px; display:flex; gap:12px; justify-content:center; }
+    .btn { padding:10px 18px; border:none; border-radius:10px; cursor:pointer; font-size:14px; }
+    .primary { background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; }
+    .danger { background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; }
+    .link { color:#4f46e5; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="card" id="card">
+      <div class="title">账户中心</div>
+      <div class="username" id="uname">账户名：-</div>
+      <div class="muted" id="tips"></div>
+      <div class="actions" id="actions">
+        <button class="btn danger" id="logoutBtn" style="display:none">退出登录</button>
+        <a class="btn primary" id="loginBtn" href="sign.html" style="display:none">前往登录/注册</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = { session: 'aiu_session' };
+    function getSession(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.session)); } catch { return null; } }
+    function clearSession(){ localStorage.removeItem(STORAGE_KEYS.session); }
+
+    const uname = document.getElementById('uname');
+    const tips = document.getElementById('tips');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const loginBtn = document.getElementById('loginBtn');
+
+    const ses = getSession();
+    if (ses && ses.username) {
+      uname.textContent = '账户名：' + ses.username;
+      tips.textContent = '您已登录';
+      logoutBtn.style.display = 'inline-flex';
+    } else {
+      uname.textContent = '账户名：未登录';
+      tips.textContent = '请先登录以体验完整功能';
+      loginBtn.style.display = 'inline-flex';
+    }
+
+    logoutBtn?.addEventListener('click', ()=>{
+      clearSession();
+      // 可清理本地显示类缓存
+      try {
+        const keys = Object.keys(localStorage);
+        keys.forEach(k=>{ if (k.startsWith('aiu_chat_history_display_')) localStorage.removeItem(k); });
+      } catch(e) {}
+      uname.textContent = '账户名：未登录';
+      tips.textContent = '已退出登录';
+      logoutBtn.style.display = 'none';
+      loginBtn.style.display = 'inline-flex';
+    });
+  </script>
+</body>
+</html>
+
+

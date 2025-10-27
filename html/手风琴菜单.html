@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>手风琴菜单</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #000 url('../photo/星空.png') center/cover fixed no-repeat;
+      font-family: 'Microsoft YaHei', Arial, sans-serif;
+    }
+    .container {
+      display: flex;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      box-sizing: border-box;
+      height: 88vh; /* 适当缩小容器高度，露出更多星空 */
+      gap: 24px; /* 留出星空可见的缝隙 */
+    }
+    .box {
+      flex: 1;
+      overflow: hidden;
+      transition: .5s;
+      margin: 0; /* 使用 gap 控制间距 */
+      box-shadow: 0 14px 40px rgba(0,0,0,.35);
+      line-height: 0;
+      border-radius: 14px;
+      position: relative;
+      border: 1px solid rgba(255,255,255,.12);
+      transform: scale(.96); /* 整体略缩小，增强背景可见度 */
+      cursor: pointer;
+    }
+    .box > img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: .5s;
+      display: block;
+      filter: brightness(.95) saturate(1.05);
+    }
+    .box::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 45%);
+      pointer-events: none;
+    }
+    .box > span {
+      position: absolute; left:0; right:0; bottom:0;
+      padding: 12px 16px; text-align:center;
+      font-size: clamp(16px, 2.2vh, 22px);
+      line-height: 1.4; color: #fff; letter-spacing: .5px;
+      text-shadow: 0 2px 8px rgba(0,0,0,.6);
+      background: transparent;
+    }
+    .box:hover { flex: 1 1 50%; transform: scale(1); }
+    .box:hover > img { width: 100%; height: 100%; filter: saturate(1.05); }
+
+    @media (max-width: 900px) {
+      /* 移动端：纵向堆叠，图片按可视区自适应 */
+      .container { padding: 12px; height: auto; flex-direction: column; gap: 12px; }
+      .box { margin: 0; height: 42vh; border-radius: 12px; }
+      .box > img { width: 100%; height: 100%; object-fit: cover; }
+      .box > span { font-size: 18px; padding: 10px 12px; }
+      /* 移动端无 hover 扩展效果，保持稳定尺寸 */
+      .box:hover { flex: 1; }
+      .box:hover > img { width: 100%; height: 100%; }
+    }
+  </style>
+  <!-- 可将 data-bg 换成本地图片路径，如 ./imgs/1.jpg -->
+  <!-- 图片来自 Unsplash 占位，部署内网可替换为本地资源 -->
+</head>
+<body>
+  <div class="container">
+    <div class="box" onclick="parent.location.hash = '#open=' + encodeURIComponent('html/2025招新季｜AIU运营部.html')">
+      <img src="../photo/运营部logo.webp" alt="img1">
+      <span>运营部</span>
+    </div>
+    <div class="box" onclick="parent.location.hash = '#open=' + encodeURIComponent('html/2025招新季｜AIU创智部.html')">
+      <img src="../photo/创智部logo.webp" alt="img2">
+      <span>创智部</span>
+    </div>
+    <div class="box" onclick="parent.location.hash = '#open=' + encodeURIComponent('html/2025招新季｜AIU外联部.html')">
+      <img src="../photo/外联部logo.png" alt="img3">
+      <span>外联部</span> 
+    </div>
+    <div class="box" onclick="parent.location.hash = '#open=' + encodeURIComponent('html/2025招新季｜AIU宣传部.html')">
+      <img src="../photo/宣传部logo.webp" alt="img4">
+      <span>宣传部</span>
+    </div>
+  </div>
+</body>
+</html>
+
+

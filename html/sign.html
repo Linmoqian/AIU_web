@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>注册与登录</title>
+  <style>
+    :root { --bg1:#667eea; --bg2:#764ba2; --white:#fff; --dark:#333; --muted:#6b7280; --ok:#10b981; --warn:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Microsoft YaHei', Arial, sans-serif; background:linear-gradient(135deg,var(--bg1),var(--bg2)); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:100%; max-width:960px; background:var(--white); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,.25); overflow:hidden; display:grid; grid-template-columns:1.2fr 1fr; }
+    .hero { background:linear-gradient(135deg,var(--bg1),var(--bg2)); color:#fff; padding:40px; display:flex; flex-direction:column; justify-content:center; }
+    .hero h1 { margin:0 0 12px; font-size:28px; }
+    .hero p { margin:0; color:#e5e7eb; }
+    .pane { padding:32px; }
+    .tabs { display:flex; gap:12px; margin-bottom:20px; }
+    .tab { flex:1; padding:10px 14px; background:#f3f4f6; border:1px solid #e5e7eb; color:#374151; border-radius:10px; cursor:pointer; text-align:center; transition:.2s; }
+    .tab.active { background:#eef2ff; border-color:#c7d2fe; color:#4338ca; }
+    form { display:none; }
+    form.active { display:block; }
+    .field { margin-bottom:14px; }
+    label { display:block; margin-bottom:6px; color:#374151; font-size:14px; }
+    input[type="text"], input[type="password"] { width:100%; padding:12px 14px; border:2px solid #e5e7eb; border-radius:12px; font-size:15px; outline:none; transition:border-color .2s; }
+    input:focus { border-color:#667eea; }
+    .row { display:flex; gap:10px; }
+    .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+    .error { color:var(--warn); font-size:12px; margin-top:6px; }
+    .ok { color:var(--ok); font-size:12px; margin-top:6px; }
+    .actions { margin-top:18px; display:flex; align-items:center; justify-content:space-between; }
+    .btn { padding:12px 18px; border:none; border-radius:12px; background:linear-gradient(135deg,var(--bg1),var(--bg2)); color:#fff; font-size:15px; cursor:pointer; transition:transform .15s ease; }
+    .btn:hover { transform:translateY(-1px); }
+    .muted-link { background:none; border:none; color:#6366f1; cursor:pointer; font-size:14px; }
+    .remember { display:flex; align-items:center; gap:6px; color:#374151; font-size:14px; }
+    .footer { margin-top:10px; font-size:12px; color:#6b7280; }
+    @media (max-width: 900px) { .card { grid-template-columns:1fr; } .hero { display:none; } }
+  </style>
+  <script>
+    const STORAGE_KEYS = {
+      users: 'aiu_users',
+      session: 'aiu_session',
+      remember: 'aiu_remember_me'
+    };
+
+    function readUsers() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.users)) || []; } catch { return []; }
+    }
+    function writeUsers(users) { localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users)); }
+    function hashPassword(pwd) { return btoa(unescape(encodeURIComponent(pwd))); }
+    function setSession(username) { localStorage.setItem(STORAGE_KEYS.session, JSON.stringify({ username, loginAt: Date.now() })); }
+    function getSession() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.session)); } catch { return null; } }
+    function clearSession() { localStorage.removeItem(STORAGE_KEYS.session); }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('form').forEach(f => f.classList.remove('active'));
+      document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
+      document.getElementById(tab).classList.add('active');
+    }
+
+    function validatePassword(p){ return /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d!@#$%^&*()_+\-=]{6,}$/.test(p); }
+
+    function showMsg(elId, msg, ok=false){ const el = document.getElementById(elId); el.textContent = msg; el.className = ok ? 'ok' : 'error'; }
+
+    function onRegister(e){
+      e.preventDefault();
+      const username = document.getElementById('reg_username').value.trim();
+      const password = document.getElementById('reg_password').value;
+      const confirm = document.getElementById('reg_confirm').value;
+
+      if (username.length < 2) return showMsg('reg_msg', '用户名至少 2 个字符');
+      if (!validatePassword(password)) return showMsg('reg_msg', '密码至少 6 位，包含字母和数字');
+      if (password !== confirm) return showMsg('reg_msg', '两次输入的密码不一致');
+
+      const users = readUsers();
+      if (users.some(u => u.username === username)) return showMsg('reg_msg', '该用户名已被注册');
+      
+      users.push({ username, password: hashPassword(password), createdAt: Date.now() });
+      writeUsers(users);
+      showMsg('reg_msg', '注册成功，请登录', true);
+      switchTab('login');
+      (document.getElementById('login_username').value = username);
+    }
+
+    function onLogin(e){
+      e.preventDefault();
+      const username = document.getElementById('login_username').value.trim();
+      const password = document.getElementById('login_password').value;
+      const remember = document.getElementById('login_remember').checked;
+
+      if (!username) return showMsg('login_msg', '请输入用户名');
+      if (!password) return showMsg('login_msg', '请输入密码');
+
+      const users = readUsers();
+      const user = users.find(u => u.username === username && u.password === hashPassword(password));
+      if (!user) return showMsg('login_msg', '用户名或密码错误');
+
+      setSession(username);
+      if (remember) localStorage.setItem(STORAGE_KEYS.remember, JSON.stringify({ username }));
+      else localStorage.removeItem(STORAGE_KEYS.remember);
+
+      showMsg('login_msg', '登录成功，正在跳转...', true);
+      setTimeout(() => { window.location.href = 'chat.html'; }, 600);
+    }
+
+    function initRemember(){
+      const saved = localStorage.getItem(STORAGE_KEYS.remember);
+      if (saved) {
+        try {
+          const { username } = JSON.parse(saved);
+          if (username) {
+            document.getElementById('login_username').value = username;
+            document.getElementById('login_remember').checked = true;
+          }
+        } catch {}
+      }
+    }
+
+    window.addEventListener('load', () => {
+      switchTab('login');
+      initRemember();
+      const ses = getSession();
+      if (ses && ses.username) {
+        // 已登录则直接进入
+        window.location.href = 'chat.html';
+      }
+    });
+  </script>
+</head>
+<body>
+  <div class="card">
+    <div class="hero">
+      <h1>欢迎使用 AIU</h1>
+      <p>创建账户或登录以开始与 AI 助手聊天。</p>
+    </div>
+    <div class="pane">
+      <div class="tabs">
+        <button class="tab" data-tab="login" onclick="switchTab('login')">登录</button>
+        <button class="tab" data-tab="register" onclick="switchTab('register')">注册</button>
+      </div>
+
+      <form id="login" class="active" onsubmit="onLogin(event)">
+        <div class="field">
+          <label for="login_username">用户名</label>
+          <input id="login_username" type="text" placeholder="输入用户名">
+        </div>
+        <div class="field">
+          <label for="login_password">密码</label>
+          <input id="login_password" type="password" placeholder="输入密码">
+        </div>
+        <div class="actions">
+          <label class="remember"><input id="login_remember" type="checkbox"> 记住我</label>
+          <button class="btn" type="submit">登录</button>
+        </div>
+        <div id="login_msg" class="hint"></div>
+        <div class="footer">首次使用？点击上方“注册”。</div>
+      </form>
+
+      <form id="register" onsubmit="onRegister(event)">
+        <div class="field">
+          <label for="reg_username">用户名</label>
+          <input id="reg_username" type="text" placeholder="2-16 个字符">
+        </div>
+        <div class="field">
+          <label for="reg_password">密码</label>
+          <input id="reg_password" type="password" placeholder="至少 6 位，含字母和数字">
+        </div>
+        <div class="field">
+          <label for="reg_confirm">确认密码</label>
+          <input id="reg_confirm" type="password" placeholder="再次输入密码">
+        </div>
+        <div class="actions">
+          <button class="muted-link" type="button" onclick="switchTab('login')">已有账号？去登录</button>
+          <button class="btn" type="submit">注册</button>
+        </div>
+        <div id="reg_msg" class="hint"></div>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
+
+

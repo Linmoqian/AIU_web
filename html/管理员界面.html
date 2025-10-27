@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理员界面</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Microsoft YaHei', Arial, sans-serif; background:#000 url('../photo/星空.png') center/cover fixed no-repeat; }
+    .page { min-height:100vh; padding:20px; backdrop-filter: blur(0px); }
+    .head { max-width:1100px; margin:0 auto 16px; display:flex; gap:10px; align-items:center; }
+    .head input, .head select { height:40px; padding:0 12px; border:1px solid #d1d5db; border-radius:10px; outline:none; }
+    .head button { height:40px; padding:0 14px; border:none; border-radius:10px; background:#4f46e5; color:#fff; cursor:pointer; }
+
+    .list { max-width:1100px; margin:0 auto; display:grid; grid-template-columns: 1fr; gap:12px; }
+    .item { background: rgba(255,255,255,.92); border:1px solid #e5e7eb; border-radius:14px; overflow:hidden; }
+    .row { display:flex; align-items:center; gap:12px; padding:12px; cursor:pointer; }
+    .row:hover { background:#f9fafb; }
+    .name { font-weight:700; color:#111827; }
+    .meta { color:#374151; font-size:14px; }
+    .pill { padding:2px 8px; border-radius:999px; background:#eef2ff; border:1px solid #c7d2fe; color:#3730a3; font-size:12px; }
+    .detail { display:none; border-top:1px solid #e5e7eb; padding:12px; background:#fff; }
+    .detail.show { display:block; }
+    .actions { display:flex; gap:8px; margin-top:10px; }
+    .actions button { height:36px; padding:0 12px; border:none; border-radius:10px; cursor:pointer; }
+    .admit { background:#16a34a; color:#fff; }
+    .reject { background:#ef4444; color:#fff; }
+    .muted { color:#6b7280; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="head">
+      <input id="kw" type="text" placeholder="搜索姓名/手机号/微信">
+      <select id="choiceField">
+        <option value="any">按志愿</option>
+        <option value="first">第一志愿</option>
+        <option value="second">第二志愿</option>
+      </select>
+      <select id="choice">
+        <option value="">全部部门</option>
+        <option>运营部</option>
+        <option>创智部</option>
+        <option>外联部</option>
+        <option>宣传部</option>
+      </select>
+      <select id="adj">
+        <option value="">是否服从调剂</option>
+        <option value="1">服从</option>
+        <option value="0">不服从</option>
+      </select>
+      <button id="searchBtn">查询</button>
+      <button id="exportBtn">导出</button>
+    </div>
+
+    <div id="list" class="list"></div>
+  </div>
+
+  <script>
+    // 只渲染最后一次请求的数据，避免并发返回顺序错乱
+    let _reqSeq = 0;
+
+    // 简单防抖
+    function debounce(fn, wait){
+      let t; return function(...args){
+        clearTimeout(t); t = setTimeout(()=>fn.apply(this, args), wait);
+      };
+    }
+
+    async function fetchList() {
+      const seq = ++_reqSeq;
+      const params = new URLSearchParams();
+      const kw = document.getElementById('kw').value.trim();
+      const choice = document.getElementById('choice').value;
+      const choiceField = document.getElementById('choiceField').value;
+      const adj = document.getElementById('adj').value;
+      if (kw) params.set('q', kw);
+      if (choice) params.set('choice', choice);
+      if (choiceField) params.set('choiceField', choiceField);
+      if (adj !== '') params.set('adjustable', adj);
+      const url1 = '../API/list_signups.php?' + params.toString();
+      const url2 = '../api/list_signups.php?' + params.toString();
+      let res;
+      try { res = await fetch(url1); } catch(e){ res = await fetch(url2); }
+      const json = await res.json();
+      if (seq !== _reqSeq) return; // 已有更新的请求触发
+      if (!json.success) { alert('加载失败：' + (json.errMsg||'')); return; }
+      renderList(json.data || []);
+    }
+
+    
+
+    function renderList(rows){
+      const wrap = document.getElementById('list');
+      wrap.innerHTML = '';
+      rows.forEach(r=>{
+        const div = document.createElement('div');
+        div.className = 'item';
+        div.innerHTML = `
+          <div class="row">
+            <div style="flex:1">
+              <div class="name">${r.name || ''} <span class="pill">${r.gender || ''}</span> <span class="pill">${r.grade || ''}</span></div>
+              <div class="meta">第一志愿：${r.firstChoice || '-'} · 第二志愿：${r.secondChoice || '-'} · 调剂：${r.adjustable ? '是' : '否'}</div>
+            </div>
+            <div class="muted">${r.decisionStatus ? ('已' + (r.decisionStatus==='admitted'?'录取':'处理')) : ''}</div>
+          </div>
+          <div class="detail">
+            <div class="meta">学院：${r.college || ''} · 班级：${r.majorClass || ''} · 性别：${r.gender || ''} · 手机：${r.mobile || ''} · 微信：${r.wechat || ''}</div>
+            <div class="meta">自我介绍：${r.intro || ''}</div>
+            <div class="actions">
+              <select class="deptSel">
+                <option>运营部</option>
+                <option>创智部</option>
+                <option>外联部</option>
+                <option>宣传部</option>
+              </select>
+              <button class="admit">录取</button>
+              <button class="reject">拒绝</button>
+              <button class="reject delete">删除</button>
+            </div>
+          </div>
+        `;
+        const row = div.querySelector('.row');
+        const detail = div.querySelector('.detail');
+        row.addEventListener('click', ()=>{ detail.classList.toggle('show'); });
+        div.querySelector('.admit').addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const dept = div.querySelector('.deptSel').value;
+          await decide(r, 'admitted', dept);
+        });
+        div.querySelector('.reject').addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          await decide(r, 'rejected', null);
+        });
+        div.querySelector('.delete').addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          await removeSignup(r);
+        });
+        wrap.appendChild(div);
+      });
+    }
+
+    async function decide(row, status, department){
+      try {
+        let res;
+        try { res = await fetch('../API/decide.php', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ mobile: row.mobile, name: row.name, status, department })
+        }); } catch(e){ res = await fetch('../api/decide.php', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ mobile: row.mobile, name: row.name, status, department }) }); }
+        const json = await res.json();
+        if (!json.success) { alert('操作失败：' + (json.errMsg||'')); return; }
+        alert('已提交');
+        fetchList();
+      } catch(e){ alert('网络错误：' + e.message); }
+    }
+
+    async function removeSignup(row){
+      const ok = confirm(`确认删除：${row.name || ''}（${row.mobile || ''}）？该操作不可恢复。`);
+      if (!ok) return;
+      try {
+        let res;
+        try { res = await fetch('../API/delete_signup.php', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ mobile: row.mobile })
+        }); } catch(e){ res = await fetch('../api/delete_signup.php', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ mobile: row.mobile }) }); }
+        const json = await res.json();
+        if (!json.success) { alert('删除失败：' + (json.errMsg||'')); return; }
+        alert('已删除');
+        fetchList();
+      } catch(e){ alert('网络错误：' + e.message); }
+    }
+
+    function toCSV(rows){
+      const headers = ['序号','名字','性别','手机号码','生日','年级','学院','班级','第一志愿','第二志愿','服从调剂','录取部门'];
+      const esc = (v) => '"' + String(v ?? '').replace(/\r|\n/g,' ').replace(/"/g,'""') + '"';
+      const lines = ['sep=,', headers.join(',')];
+      rows.forEach((r, idx)=>{
+        const arr = [
+          idx + 1,
+          r.name || '',
+          r.gender || '',
+          r.mobile || '',
+          r.birth || '',
+          r.grade || '',
+          r.college || '',
+          r.majorClass || '',
+          r.firstChoice || '',
+          r.secondChoice || '',
+          (r.adjustable ? '是' : '否'),
+          r.decisionDepartment || ''
+        ];
+        lines.push(arr.map(esc).join(','));
+      });
+      return lines.join('\r\n');
+    }
+
+    async function exportCSV(){
+      try {
+        const params = new URLSearchParams();
+        const kw = document.getElementById('kw').value.trim();
+        const choice = document.getElementById('choice').value;
+        const choiceField = document.getElementById('choiceField').value;
+        const adj = document.getElementById('adj').value;
+        if (kw) params.set('q', kw);
+        if (choice) params.set('choice', choice);
+        if (choiceField) params.set('choiceField', choiceField);
+        if (adj !== '') params.set('adjustable', adj);
+        let res;
+        try { res = await fetch('../API/list_signups.php?' + params.toString()); }
+        catch(e){ res = await fetch('../api/list_signups.php?' + params.toString()); }
+        const json = await res.json();
+        if (!json.success) { alert('导出失败：' + (json.errMsg||'')); return; }
+        const csv = toCSV(json.data || []);
+        const bom = '\uFEFF';
+        const blob = new Blob([bom, csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '报名列表.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch(e){ alert('导出失败：' + e.message); }
+    }
+
+    function toExcelHtml(rows){
+      const headers = ['序号','名字','性别','手机号码','生日','年级','学院','班级','第一志愿','第二志愿','服从调剂','录取部门'];
+      const h = (s)=> String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n|\r/g,' ');
+      const th = '<tr>' + headers.map(t=>`<th style="border:1px solid #ccc; white-space:nowrap; text-align:center;">${h(t)}</th>`).join('') + '</tr>';
+      const trs = rows.map((r,idx)=>{
+        const arr = [
+          idx+1,
+          r.name||'',
+          r.gender||'',
+          r.mobile||'',
+          r.birth||'',
+          r.grade||'',
+          r.college||'',
+          r.majorClass||'',
+          r.firstChoice||'',
+          r.secondChoice||'',
+          (r.adjustable?'是':'否'),
+          r.decisionDepartment||''
+        ];
+        return '<tr>' + arr.map(v=>`<td style="border:1px solid #ccc; white-space:nowrap; text-align:center; mso-number-format:'\\@';">${h(v)}</td>`).join('') + '</tr>';
+      }).join('');
+      const table = `<table cellspacing="0" cellpadding="4">${th}${trs}</table>`;
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>export</title></head><body>${table}</body></html>`;
+    }
+
+    async function exportXLS(){
+      try {
+        const params = new URLSearchParams();
+        const kw = document.getElementById('kw').value.trim();
+        const choice = document.getElementById('choice').value;
+        const choiceField = document.getElementById('choiceField').value;
+        const adj = document.getElementById('adj').value;
+        if (kw) params.set('q', kw);
+        if (choice) params.set('choice', choice);
+        if (choiceField) params.set('choiceField', choiceField);
+        if (adj !== '') params.set('adjustable', adj);
+        let res;
+        try { res = await fetch('../API/list_signups.php?' + params.toString()); }
+        catch(e){ res = await fetch('../api/list_signups.php?' + params.toString()); }
+        const json = await res.json();
+        if (!json.success) { alert('导出失败：' + (json.errMsg||'')); return; }
+        const html = toExcelHtml(json.data || []);
+        const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '报名列表.xls';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch(e){ alert('导出失败：' + e.message); }
+    }
+
+    // 即时筛选：输入/选择变化即刷新；回车也可触发
+    const debouncedFetch = debounce(fetchList, 300);
+    document.getElementById('kw').addEventListener('input', debouncedFetch);
+    document.getElementById('kw').addEventListener('keydown', (e)=>{ if (e.key === 'Enter') fetchList(); });
+    document.getElementById('choice').addEventListener('change', fetchList);
+    document.getElementById('choiceField').addEventListener('change', fetchList);
+    document.getElementById('adj').addEventListener('change', fetchList);
+    document.getElementById('searchBtn').addEventListener('click', fetchList);
+    document.getElementById('exportBtn').removeEventListener?.('click', exportCSV);
+    document.getElementById('exportBtn').addEventListener('click', exportXLS);
+    fetchList();
+  </script>
+</body>
+</html>
+
+

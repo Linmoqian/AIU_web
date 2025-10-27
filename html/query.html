@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>录取查询</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Microsoft YaHei', Arial, sans-serif; background:#000 url('../photo/星空.png') center/cover fixed no-repeat; }
+    .stage { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:100%; max-width: 900px; background:#fff; border:1px solid #e5e7eb; border-radius:18px; box-shadow:0 10px 30px rgba(0,0,0,.08); padding:28px; }
+    .title { text-align:center; font-size:22px; color:#111827; margin-bottom:18px; }
+
+    /* timeline */
+    .timeline { margin:16px auto 30px; max-width:520px; position:relative; }
+    .line { height:2px; background:#e5e7eb; position:relative; margin:0 20px; }
+    .dot { position:absolute; top:-7px; width:14px; height:14px; border-radius:50%; background:#e5e7eb; border:2px solid #e5e7eb; transform:translateX(-50%); }
+    .dot.done { background:#22c55e; border-color:#16a34a; }
+    .labels { display:flex; justify-content:space-between; color:#374151; font-size:14px; margin-bottom:6px; padding:0 6px; }
+
+    .search { margin:10px auto 20px; max-width:520px; display:flex; gap:10px; }
+    .search input { flex:1; height:44px; border:1px solid #d1d5db; border-radius:12px; padding:0 14px; outline:none; }
+    .search button { height:44px; padding:0 18px; border:none; border-radius:12px; background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; cursor:pointer; transition:opacity .2s; }
+    .search button[disabled] { opacity:.6; cursor:not-allowed; }
+
+    .result { text-align:left; margin:12px auto 0; max-width:640px; font-size:16px; line-height:1.75; color:#111827; }
+    .ok { color:#16a34a; }
+    .warn { color:#f59e0b; }
+    .bad { color:#111827; }
+    .muted { color:#6b7280; font-size:12px; margin-top:6px; text-align:center; }
+    .alert { background:#FEF3C7; border:1px solid #F59E0B; color:#92400e; padding:10px 12px; border-radius:10px; text-align:center; margin-bottom:12px; }
+
+    /* result card */
+    .cardResult { margin:16px auto 0; max-width:640px; border:1px solid #e5e7eb; background:#fff; border-radius:14px; box-shadow:0 10px 25px rgba(0,0,0,.05); overflow:hidden; }
+    .cardResult .head { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid #f3f4f6; background:#fafafa; }
+    .cardResult .head .status { font-weight:700; }
+    .cardResult .body { padding:14px 16px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid #e5e7eb; background:#eef2ff; color:#3730a3; }
+    .center { text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="card">
+      <div class="title">录取查询</div>
+      <div class="timeline">
+        <div class="labels"><span>报名</span><span>面试</span><span>结果</span></div>
+        <div class="line" id="line">
+          <div class="dot" id="dot1" style="left:0%"></div>
+          <div class="dot" id="dot2" style="left:50%"></div>
+          <div class="dot" id="dot3" style="left:100%"></div>
+        </div>
+      </div>
+
+      <div class="search">
+        <input id="phone" type="text" placeholder="请输入姓名或手机号">
+        <button id="queryBtn">查询</button>
+      </div>
+      <div class="muted" id="hint">提示：最终结果以群通知为准</div>
+
+      <div class="result" id="resultText"></div>
+      <div id="resultCard" class="cardResult" style="display:none">
+        <div class="head">
+          <div><span class="status" id="rcStatus">查询中</span></div>
+          <div class="badge" id="rcDept">-</div>
+        </div>
+        <div class="body" id="rcBody">-</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // PHP 本地接口与可选的云函数 HTTP 接口
+    const PHP_BASE = '..'; // 站点根相对路径
+    const CLOUD_HTTP_BASE = '';
+    // 微信云开发（CloudBase）H5 SDK 按需加载与初始化
+    const ENV_ID = 'cloud1-2g8fmz4264601283';
+    let cloudApp = null, cloudDb = null, cloudAuth = null, cloudReady = false;
+
+    function loadCloudbaseSdk() {
+      return new Promise((resolve, reject) => {
+        if (window.cloudbase) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://imgcache.qq.com/qcloud/cloudbase-js-sdk/1.10.1/cloudbase.full.js';
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('CloudBase SDK 加载失败'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function initCloud() {
+      if (cloudReady) return true;
+      try {
+        await loadCloudbaseSdk();
+        cloudApp = window.cloudbase.init({ env: ENV_ID });
+        cloudAuth = cloudApp.auth({ persistence: 'local' });
+        const state = await cloudAuth.getLoginState();
+        if (!state) {
+          await cloudAuth.anonymousAuthProvider().signIn();
+        }
+        cloudDb = cloudApp.database();
+        cloudReady = true;
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function queryCloudSignup(phone) {
+      try {
+        const ok = await initCloud();
+        if (!ok) return { ok: false };
+        if (!phone) return { ok: true, hit: false };
+        const coll = cloudDb.collection('signup');
+        // 改为按姓名精确匹配
+        let res = await coll.where({ name: phone }).limit(1).get();
+        if (res && res.data && res.data.length > 0) return { ok: true, hit: true, record: res.data[0] };
+        return { ok: true, hit: false };
+      } catch (e) {
+        return { ok: false };
+      }
+    }
+
+    async function queryCloudAdmissions(phone) {
+      try {
+        const ok = await initCloud();
+        if (!ok) return { ok: false };
+        if (!phone) return { ok: true, hit: false };
+        const coll = cloudDb.collection('admissions');
+        // 改为按姓名精确匹配
+        const res = await coll.where({ name: phone }).limit(1).get();
+        if (res && res.data && res.data.length > 0) return { ok: true, hit: true, record: res.data[0] };
+        return { ok: true, hit: false };
+      } catch (e) {
+        return { ok: false };
+      }
+    }
+    async function queryHttpStatus(mobile){
+      if (!CLOUD_HTTP_BASE) return { ok:false };
+      try {
+        const u = `${CLOUD_HTTP_BASE}/api/status?mobile=${encodeURIComponent(mobile)}`;
+        const res = await fetch(u, { method:'GET', mode:'cors' });
+        if (!res.ok) return { ok:false };
+        const json = await res.json();
+        if (json && json.success && json.data) return { ok:true, hit:true, data: json.data };
+        return { ok:true, hit:false };
+      } catch(e){
+        return { ok:false };
+      }
+    }
+    async function queryPhpStatusByMobile(mobile){
+      try {
+        const u1 = `${PHP_BASE}/API/status.php?mobile=${encodeURIComponent(mobile)}&ts=${Date.now()}`;
+        const u2 = `${PHP_BASE}/api/status.php?mobile=${encodeURIComponent(mobile)}&ts=${Date.now()}`;
+        let text, ok = false;
+        try { const r1 = await fetch(u1); ok = r1.ok; text = await r1.text(); }
+        catch(e){ const r2 = await fetch(u2); ok = r2.ok; text = await r2.text(); }
+        if (!ok) return { ok:false };
+        let json; try { json = JSON.parse(text); } catch(e){ return { ok:false }; }
+        if (json && json.success && json.data) return { ok:true, hit:true, data: json.data };
+        return { ok:true, hit:false };
+      } catch(e){ return { ok:false }; }
+    }
+    async function queryPhpStatusByName(name){
+      try {
+        const u1 = `${PHP_BASE}/API/status.php?name=${encodeURIComponent(name)}&ts=${Date.now()}`;
+        const u2 = `${PHP_BASE}/api/status.php?name=${encodeURIComponent(name)}&ts=${Date.now()}`;
+        let text, ok = false;
+        try { const r1 = await fetch(u1); ok = r1.ok; text = await r1.text(); }
+        catch(e){ const r2 = await fetch(u2); ok = r2.ok; text = await r2.text(); }
+        if (!ok) return { ok:false };
+        let json; try { json = JSON.parse(text); } catch(e){ return { ok:false }; }
+        if (json && json.success && json.data) return { ok:true, hit:true, data: json.data };
+        return { ok:true, hit:false };
+      } catch(e){ return { ok:false }; }
+    }
+    const FORM_KEY = 'aiu_apply_form';
+    const STATUS_KEY = 'aiu_apply_status'; // 可选：'applied' | 'interview' | 'accepted' | 'rejected'
+    const resultText = document.getElementById('resultText');
+    function normalizeStatusJs(s){
+      if(!s) return 'applied';
+      const t = String(s).toLowerCase();
+      if (t === 'accepted' || t === 'admit' || t === 'admitted' || t === 'pass') return 'admitted';
+      if (t === 'reject' || t === 'rejected' || t === 'fail') return 'rejected';
+      if (t === 'interview' || t === 'pending') return 'interview';
+      if (t === 'applied') return 'applied';
+      return 'applied';
+    }
+    const d1 = document.getElementById('dot1');
+    const d2 = document.getElementById('dot2');
+    const d3 = document.getElementById('dot3');
+    const btn = document.getElementById('queryBtn');
+    const resultCard = document.getElementById('resultCard');
+    const rcStatus = document.getElementById('rcStatus');
+    const rcDept = document.getElementById('rcDept');
+    const rcBody = document.getElementById('rcBody');
+
+    function setStage(status){
+      d1.classList.remove('done'); d2.classList.remove('done'); d3.classList.remove('done');
+      if (status === 'applied') { d1.classList.add('done'); }
+      else if (status === 'interview') { d1.classList.add('done'); d2.classList.add('done'); }
+      else { d1.classList.add('done'); d2.classList.add('done'); d3.classList.add('done'); }
+    }
+
+    const ASSOCIATION_NAME = 'AIU 人工智能协会';
+    function messageForStatus(status, dept, name){
+      if (status === 'admitted' || status === 'accepted') {
+        const d = dept || '目标部门';
+        const hello = name ? ('亲爱的' + name + '同学：') : '亲爱的同学：';
+        return (
+          hello + '<br><br>' +
+          '恭喜你！经过综合考察与慎重评估，我们很高兴地通知你，已成功录取到 [' + d + ']。🎉<br><br>' +
+          '你的热情、才华与潜力打动了我们，相信你一定能在接下来的学习与实践中发光发热。未来的道路上，可能会有挑战，也一定充满收获。我们将与你携手同行，一起成长！<br><br>' +
+          '请关注后续的通知，保持联系方式畅通。欢迎加入这个大家庭！'
+        );
+      }
+      if (status === 'rejected') {
+        const hello = name ? (name + '同学，') : '';
+        return (
+          hello + '真的很感谢你对 [' + ASSOCIATION_NAME + '] 的信任和热情！这次的竞争异常激烈，遗憾的是，你未能进入最终录取名单。😢<br><br>' +
+          '但请相信，这绝不意味着你的价值被否定。相反，你的勇气、努力和热情都值得我们点赞！👏<br>' +
+          '可能这次缘分没到，但未来的道路上，还有很多机会等着你。我们期待在别的舞台上再次遇见更闪耀的你！✨<br><br>' +
+          '加油，世界很大，你一定能找到属于你的舞台！💫'
+        );
+      }
+      if (status === 'interview') {
+        return (name ? (name + '同学，') : '') + '报名已提交，请留意面试时间';
+      }
+      return (name ? (name + '同学，') : '') + '报名已提交，等待审核。';
+    }
+
+    function startLoading(){ btn.disabled = true; rcStatus.textContent='查询中…'; rcDept.textContent='-'; rcBody.textContent=''; resultCard.style.display='block'; }
+    function endLoading(){ btn.disabled = false; }
+
+    async function query(){
+      const phone = (document.getElementById('phone').value || '').trim();
+      const isMobile = /^1[3-9]\d{9}$/.test(phone);
+      startLoading();
+
+      // 0) 若输入为手机号，优先调用：云函数 HTTP（若配置）→ PHP 本地接口
+      if (isMobile) {
+        const httpRes = CLOUD_HTTP_BASE ? await queryHttpStatus(phone) : { ok:false };
+        if (httpRes && httpRes.ok && httpRes.hit) {
+          const d = httpRes.data;
+          const dept = d.department || d.firstChoice || '目标部门';
+          const status = normalizeStatusJs(d.status || 'interview');
+          if (status === 'interview') { setStage('interview'); resultText.className='result letter warn'; rcStatus.textContent='面试中'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('interview', dept, d.name); endLoading(); return; }
+          if (status === 'admitted' || status === 'accepted') { setStage('accepted'); resultText.className='result letter ok'; rcStatus.textContent='已录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('admitted', dept, d.name); endLoading(); return; }
+          if (status === 'rejected') { setStage('accepted'); resultText.className='result letter bad'; rcStatus.textContent='未录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('rejected', dept, d.name); endLoading(); return; }
+          setStage('applied'); resultText.className='result letter warn'; rcStatus.textContent='已报名'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('applied', dept, d.name); endLoading(); return;
+        }
+        // 尝试 PHP 本地
+        const phpRes = await queryPhpStatusByMobile(phone);
+        if (phpRes && phpRes.ok && phpRes.hit) {
+          const d = phpRes.data;
+          const dept = d.department || d.firstChoice || '目标部门';
+          const status = normalizeStatusJs(d.status || 'interview');
+          if (status === 'interview') { setStage('interview'); resultText.className='result letter warn'; rcStatus.textContent='面试中'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('interview', dept, d.name); endLoading(); return; }
+          if (status === 'admitted' || status === 'accepted') { setStage('accepted'); resultText.className='result letter ok'; rcStatus.textContent='已录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('admitted', dept, d.name); endLoading(); return; }
+          if (status === 'rejected') { setStage('accepted'); resultText.className='result letter bad'; rcStatus.textContent='未录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('rejected', dept, d.name); endLoading(); return; }
+          setStage('applied'); resultText.className='result letter warn'; rcStatus.textContent='已报名'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('applied', dept, d.name); endLoading(); return;
+        }
+        if ((httpRes && httpRes.ok && !httpRes.hit) || (phpRes && phpRes.ok && !phpRes.hit)) {
+          setStage('applied'); resultText.className='result warn'; rcStatus.textContent='未找到'; rcDept.textContent='-'; rcBody.textContent='未找到该手机号的报名记录'; endLoading(); return;
+        }
+        // HTTP/PHP 查询失败则继续走云端 SDK 方案（按姓名路径不可用，这里直接跳过）
+      }
+
+      // 1) 先尝试用 PHP 本地接口按姓名查询
+      const phpByName = await queryPhpStatusByName(phone);
+      if (phpByName && phpByName.ok && phpByName.hit) {
+        const d = phpByName.data;
+        const dept = d.department || d.firstChoice || '目标部门';
+        const status = normalizeStatusJs(d.status || 'interview');
+        if (status === 'interview') { setStage('interview'); resultText.className='result letter warn'; rcStatus.textContent='面试中'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('interview', dept, d.name); endLoading(); return; }
+        if (status === 'admitted' || status === 'accepted') { setStage('accepted'); resultText.className='result letter ok'; rcStatus.textContent='已录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('admitted', dept, d.name); endLoading(); return; }
+        if (status === 'rejected') { setStage('accepted'); resultText.className='result letter bad'; rcStatus.textContent='未录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('rejected', dept, d.name); endLoading(); return; }
+        setStage('applied'); resultText.className='result letter warn'; rcStatus.textContent='已报名'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('applied', dept, d.name); endLoading(); return;
+      }
+      if (phpByName && phpByName.ok && !phpByName.hit) {
+        setStage('applied'); resultText.className = 'result warn'; rcStatus.textContent='未找到'; rcDept.textContent='-'; rcBody.textContent='未找到该姓名的报名记录'; endLoading(); return;
+      }
+
+      // 2) 再查管理员决策表 admissions（云开发，最终结果）
+      const admissionsRes = await queryCloudAdmissions(phone);
+      if (admissionsRes && admissionsRes.ok && admissionsRes.hit && admissionsRes.record) {
+        const data = admissionsRes.record;
+        const dept = data.department || '目标部门';
+        const status = data.status; // interview | admitted | rejected
+        if (status === 'interview') { setStage('interview'); resultText.className='result letter warn'; rcStatus.textContent='面试中'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('interview', dept, data.name); endLoading(); return; }
+        if (status === 'admitted' || status === 'accepted') { setStage('accepted'); resultText.className='result letter ok'; rcStatus.textContent='已录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('admitted', dept, data.name); endLoading(); return; }
+        if (status === 'rejected') { setStage('accepted'); resultText.className='result letter bad'; rcStatus.textContent='未录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('rejected', dept, data.name); endLoading(); return; }
+      }
+
+      // 2) 再查报名表 signup（报名进度）
+      const cloudRes = await queryCloudSignup(phone);
+      if (cloudRes && cloudRes.ok && cloudRes.hit && cloudRes.record) {
+        const data = cloudRes.record;
+        const dept = data.admittedDept || data.dept || data.firstChoice || data.first || data.first_choice || data.secondChoice || '目标部门';
+        const status = data.status || (data.admittedDept ? 'accepted' : 'interview'); // signup 默认 interview
+        if (status === 'interview') { setStage('interview'); resultText.className='result letter warn'; rcStatus.textContent='面试中'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('interview', dept); endLoading(); return; }
+        if (status === 'accepted' || status === 'admitted') { setStage('accepted'); resultText.className='result letter ok'; rcStatus.textContent='已录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('admitted', dept); endLoading(); return; }
+        if (status === 'rejected') { setStage('accepted'); resultText.className='result letter bad'; rcStatus.textContent='未录取'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('rejected', dept); endLoading(); return; }
+        setStage('applied'); resultText.className='result letter warn'; rcStatus.textContent='已报名'; rcDept.textContent=dept; rcBody.innerHTML=messageForStatus('applied', dept); endLoading(); return;
+      }
+      // 两张表都未命中，且云端可用
+      if (
+        phone &&
+        admissionsRes && admissionsRes.ok && !admissionsRes.hit &&
+        cloudRes && cloudRes.ok && !cloudRes.hit
+      ) {
+        setStage('applied'); resultText.className = 'result warn'; rcStatus.textContent='未找到'; rcDept.textContent='-'; rcBody.textContent='未找到该姓名的报名记录'; endLoading(); return;
+      }
+
+      // 2) 回退到本地记录（按姓名）
+      try {
+        const raw = localStorage.getItem(FORM_KEY);
+        if (!raw) { resultText.className='result warn'; rcStatus.textContent='未找到'; rcDept.textContent='-'; rcBody.textContent = '未查询到报名记录'; setStage('applied'); endLoading(); return; }
+        const data = JSON.parse(raw);
+        if (phone && data.name && phone !== data.name) { resultText.className='result warn'; rcStatus.textContent='未找到'; rcDept.textContent='-'; rcBody.textContent = '姓名不匹配，未查到记录'; setStage('applied'); endLoading(); return; }
+
+        const status = localStorage.getItem(STATUS_KEY) || 'applied';
+        const dept = data.first || data.first_choice || data.firstChoice || '目标部门';
+        if (status === 'accepted') { setStage('accepted'); resultText.className='result letter ok'; rcStatus.textContent='已录取'; rcDept.textContent=dept; rcBody.innerHTML = messageForStatus('accepted', dept, data.name); }
+        else if (status === 'rejected') { setStage('accepted'); resultText.className='result letter bad'; rcStatus.textContent='未录取'; rcDept.textContent=dept; rcBody.innerHTML = messageForStatus('rejected', dept, data.name); }
+        else if (status === 'interview') { setStage('interview'); resultText.className='result letter warn'; rcStatus.textContent='面试中'; rcDept.textContent=dept; rcBody.innerHTML = messageForStatus('interview', dept, data.name); }
+        else { setStage('applied'); resultText.className='result letter warn'; rcStatus.textContent='已报名'; rcDept.textContent=dept; rcBody.innerHTML = messageForStatus('applied', dept, data.name); }
+        endLoading();
+      } catch(e) {
+        resultText.className='result warn'; rcStatus.textContent='出错'; rcDept.textContent='-'; rcBody.textContent = '查询出错，请稍后再试。'; endLoading();
+      }
+    }
+
+    document.getElementById('queryBtn').addEventListener('click', query);
+    document.getElementById('phone').addEventListener('keydown', (e)=>{ if (e.key === 'Enter') { e.preventDefault(); query(); }});
+    // 初次进入默认尝试读取
+    query();
+  </script>
+</body>
+</html>
+
+

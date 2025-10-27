@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>报名表</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Microsoft YaHei', Arial, sans-serif;
+      background: #000 url('../photo/星空.png') center/cover fixed no-repeat;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .qr { display:flex; flex-direction:column; align-items:center; margin-bottom: 12px; }
+    .qr img { width: 220px; height:auto; border-radius: 12px; border:1px solid #e5e7eb; box-shadow: 0 10px 25px rgba(0,0,0,.08); background:#fff; }
+    .card {
+      width: 100%;
+      max-width: 900px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.1);
+      border: 1px solid #e5e7eb;
+      overflow: hidden;
+    }
+    .header {
+      padding: 18px 22px;
+      background: linear-gradient(135deg,#667eea,#764ba2);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status { font-size: 12px; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.45); }
+    form { padding: 22px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    label { color: #374151; font-size: 14px; }
+    input[type="text"], input[type="tel"], select, textarea {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      outline: none;
+      background: #fff;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    textarea { min-height: 120px; resize: vertical; grid-column: 1 / -1; }
+    input:focus, select:focus, textarea:focus {
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(99,102,241,.15);
+    }
+    .row-span-2 { grid-column: 1 / -1; }
+    .actions { margin-top: 16px; display: flex; gap: 12px; justify-content: flex-end; }
+    button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .primary { background: linear-gradient(135deg,#667eea,#764ba2); color: #fff; box-shadow: 0 10px 20px rgba(102,126,234,.25); }
+    .secondary { background: #f3f4f6; color: #111827; }
+    .tip { margin-top: 8px; color: #6b7280; font-size: 12px; }
+    .row { display:flex; gap:10px; }
+    .row select { flex:1; }
+    
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">协会报名表<span id="status" class="status">未提交</span></div>
+    
+    <form id="applyForm" onsubmit="return handleSubmit(event)">
+      <div class="grid">
+        <div class="field">
+          <label for="name">姓名</label>
+          <input id="name" name="name" type="text" placeholder="请输入姓名" required>
+        </div>
+        <div class="field">
+          <label for="wechat">微信号</label>
+          <input id="wechat" name="wechat" type="text" placeholder="用于联系">
+        </div>
+        <div class="field">
+          <label for="gender">性别</label>
+          <select id="gender" name="gender" required>
+            <option value="" disabled selected>请选择</option>
+            <option>男</option>
+            <option>女</option>
+            <option>其他（你还是人类吗？）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>出生日期</label>
+          <div class="row">
+            <select id="birthY" aria-label="出生年份"></select>
+            <select id="birthM" aria-label="出生月份"></select>
+            <select id="birthD" aria-label="出生日"></select>
+          </div>
+          <input id="birth" name="birth" type="hidden">
+        </div>
+        <div class="field">
+          <label for="grade">年级</label>
+          <select id="grade" name="grade" required>
+            <option value="" disabled selected>请选择</option>
+            <option>22级</option>
+            <option>23级</option>
+            <option>24级</option>
+            <option>25级</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="major">班级</label>
+          <input id="major" name="major" type="text" placeholder="如：人工智能1班" required>
+        </div>
+        <div class="field">
+          <label for="college">学院</label>
+          <input id="college" name="college" type="text" placeholder="如：生命科学学院" required>
+        </div>
+        <div class="field">
+          <label for="phone">手机号</label>
+          <input id="phone" name="phone" type="tel" placeholder="11位手机号" pattern="^1[3-9]\d{9}$" required>
+        </div>
+        <div class="field">
+          <label for="first">第一志愿</label>
+          <select id="first" name="first" required>
+            <option value="" disabled selected>请选择部门</option>
+            <option>运营部</option>
+            <option>创智部</option>
+            <option>外联部</option>
+            <option>宣传部</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="second">第二志愿</label>
+          <select id="second" name="second">
+            <option value="" disabled selected>请选择部门</option>
+            <option>运营部</option>
+            <option>创智部</option>
+            <option>外联部</option>
+            <option>宣传部</option>
+            <option>无</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adjust">是否服从调剂</label>
+          <select id="adjust" name="adjust" required>
+            <option value="" disabled selected>请选择</option>
+            <option>是</option>
+            <option>否</option>
+          </select>
+        </div>
+        <div class="field row-span-2">
+          <label for="intro">个人简介</label>
+          <textarea id="intro" name="intro" placeholder="简单介绍一下你自己，擅长、经历或想加入的原因等" required></textarea>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="secondary" type="reset">重置</button>
+        <button class="primary" type="submit">提交报名</button>
+      </div>
+      <div id="tip" class="tip">有兴趣的加入AIU后可以找我们要网站源码~</div>
+    </form>
+  </div>
+
+  <script>
+    const FORM_KEY = 'aiu_apply_form';
+    function fmt(ts){
+      try { const d = new Date(ts); return d.toLocaleString(); } catch(e){ return ''; }
+    }
+    function setStatus(submittedAt){
+      const st = document.getElementById('status');
+      if (submittedAt) st.textContent = '已提交 · ' + fmt(submittedAt);
+      else st.textContent = '未提交';
+    }
+
+    // 出生日期：年/月/日级联
+    function pad(n){ return String(n).padStart(2,'0'); }
+    function updateHiddenBirth(){
+      const y = document.getElementById('birthY').value;
+      const m = document.getElementById('birthM').value;
+      const d = document.getElementById('birthD').value;
+      const hidden = document.getElementById('birth');
+      hidden.value = y && m && d ? `${y}-${pad(m)}-${pad(d)}` : '';
+    }
+    function fillDays(){
+      const y = parseInt(document.getElementById('birthY').value || '0',10);
+      const m = parseInt(document.getElementById('birthM').value || '0',10);
+      const daySel = document.getElementById('birthD');
+      daySel.innerHTML = '<option value="" disabled selected>日</option>';
+      if (!y || !m) return;
+      const days = new Date(y, m, 0).getDate();
+      for (let d=1; d<=days; d++){ const opt=document.createElement('option'); opt.value=d; opt.textContent=d; daySel.appendChild(opt); }
+    }
+    function initBirthSelects(defaultDate){
+      const ySel = document.getElementById('birthY');
+      const mSel = document.getElementById('birthM');
+      const dSel = document.getElementById('birthD');
+      const yearNow = new Date().getFullYear();
+      const start = yearNow - 30, end = yearNow; // 近30年
+      ySel.innerHTML = '<option value="" disabled selected>年</option>';
+      for (let y=end; y>=start; y--){ const opt=document.createElement('option'); opt.value=y; opt.textContent=y; ySel.appendChild(opt); }
+      mSel.innerHTML = '<option value="" disabled selected>月</option>';
+      for (let m=1; m<=12; m++){ const opt=document.createElement('option'); opt.value=m; opt.textContent=m; mSel.appendChild(opt); }
+
+      if (defaultDate){
+        const [yy,mm,dd] = defaultDate.split('-').map(x=>parseInt(x,10));
+        if (yy) ySel.value = yy;
+        if (mm){ mSel.value = mm; fillDays(); }
+        if (dd){ dSel.value = dd; }
+      } else {
+        // 默认：18岁
+        const defY = yearNow - 18; ySel.value = defY; mSel.value = 9; fillDays(); dSel.value = 1;
+      }
+      updateHiddenBirth();
+      ySel.addEventListener('change', ()=>{ fillDays(); dSel.value=''; updateHiddenBirth(); });
+      mSel.addEventListener('change', ()=>{ fillDays(); dSel.value=''; updateHiddenBirth(); });
+      dSel.addEventListener('change', updateHiddenBirth);
+    }
+
+    async function requestJson(url, init){
+      const res = await fetch(url, init);
+      const text = await res.text();
+      let json; try { json = JSON.parse(text); }
+      catch(e){ throw new Error('服务器返回非 JSON：' + text.slice(0,200)); }
+      return { ok: res.ok, json };
+    }
+
+    async function handleSubmit(e){
+      e.preventDefault();
+      const form = e.target;
+      const data = Object.fromEntries(new FormData(form).entries());
+      const payload = {
+        name: data.name,
+        mobile: data.phone,
+        wechat: data.wechat,
+        gender: data.gender,
+        college: data.college,
+        grade: data.grade,
+        majorClass: data.major,
+        firstChoice: data.first,
+        secondChoice: data.second,
+        adjustable: data.adjust === '是',
+        intro: data.intro,
+        birth: document.getElementById('birth').value
+      };
+      
+      try {
+        const url1 = '../API/signup.php?ts=' + Date.now();
+        const url2 = '../api/signup.php?ts=' + Date.now();
+        let out;
+        try {
+          out = await requestJson(url1, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+        } catch(e1){
+          // 大小写或路径问题时尝试备用路径
+          out = await requestJson(url2, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+        }
+        const json = out.json;
+        if (out.ok && json && json.success) {
+          alert('报名已提交，请留意面试时间');
+          document.getElementById('tip').textContent = '报名已提交，请留意面试时间';
+        } else {
+          alert('提交失败：' + (json && json.errMsg ? json.errMsg : '未知错误'));
+        }
+      } catch (err) {
+        alert('提交失败：' + err.message);
+      }
+      return false;
+    }
+    // 恢复本地数据并显示状态
+    (function(){
+      try {
+        const raw = localStorage.getItem(FORM_KEY);
+        if (!raw) { setStatus(null); initBirthSelects(); return; }
+        const data = JSON.parse(raw);
+        Object.keys(data).forEach(k=>{
+          if (k === 'submittedAt') return;
+          const el = document.querySelector('[name="'+k+'"]');
+          if (el) el.value = data[k];
+        });
+        initBirthSelects(data.birth || '');
+        setStatus(data.submittedAt);
+      } catch(err) { setStatus(null); initBirthSelects(); }
+      
+    })();
+  </script>
+</body>
+</html>
+
+

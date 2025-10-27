@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Markdown 文档中心</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5.6.1/github-markdown.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css">
+  <style>
+    body { margin:0; font-family:'Microsoft YaHei', Arial, sans-serif; background:#000 url('../photo/星空.png') center/cover fixed no-repeat; }
+    .layout { display:block; max-width:1200px; margin:12px auto; padding:0 16px; }
+    .side { width:min(25vw, 280px); background:#fff; border:1px dashed #cbd5e1; border-radius:12px; padding:12px; position:fixed; right:2vw; top:16px; z-index:5; }
+    .side h3 { margin:4px 0 8px; text-align:center; font-size:14px; color:#333; }
+    #docList { display:flex; flex-direction:column; gap:8px; max-height:calc(100vh - 120px); overflow:auto; }
+    .doc-item { padding:10px 12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; cursor:pointer; font-size:14px; }
+    .doc-item:hover { background:#eef2ff; border-color:#c7d2fe; }
+    .doc-item.active { background:#e0e7ff; border-color:#a5b4fc; }
+    .main { display:flex; justify-content:center; }
+    .markdown-body { background:#fff; padding:24px; border:1px solid #eaecef; border-radius:12px; min-height:82vh; width:100%; max-width:920px; margin:0 auto; }
+    .empty { color:#57606a; padding:16px; }
+    @media (max-width: 960px) {
+      .layout { max-width: 100%; }
+      .side { position: static; width: auto; margin: 8px 0 12px; }
+      .main { margin-top: 0; }
+    }
+
+    /* Dark mode enhancements */
+    @media (prefers-color-scheme: dark) {
+      .side { background:#0f172a; border-color:#334155; }
+      .side h3 { color:#e5e7eb; }
+      .doc-item { background:#0b1220; border-color:#1f2937; color:#e5e7eb; }
+      .doc-item:hover { background:#111827; border-color:#334155; }
+      .doc-item.active { background:#1f2937; border-color:#475569; }
+
+      .markdown-body {
+        background:#0b1220;
+        color:#e5e7eb;
+        border-color:#1f2937;
+        line-height:1.8;
+      }
+      .markdown-body a { color:#93c5fd; }
+      .markdown-body h1, .markdown-body h2, .markdown-body h3,
+      .markdown-body h4, .markdown-body h5, .markdown-body h6 { color:#f3f4f6; }
+      .markdown-body blockquote { color:#cbd5e1; border-left:4px solid #334155; background:#0f172a; }
+      .markdown-body table { border-color:#334155; }
+      .markdown-body table th, .markdown-body table td { border-color:#334155; }
+      .markdown-body code, .markdown-body pre { background:#0f172a; color:#e5e7eb; border-color:#1f2937; }
+
+      /* highlight.js dark overrides */
+      .hljs { background:#0f172a; color:#e5e7eb; }
+      .hljs-keyword, .hljs-selector-tag, .hljs-title { color:#93c5fd; }
+      .hljs-string, .hljs-attr, .hljs-bullet { color:#86efac; }
+      .hljs-number, .hljs-literal { color:#fca5a5; }
+      .hljs-comment { color:#94a3b8; }
+      .hljs-section, .hljs-attribute { color:#f9e2af; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.2/dist/markdown-it.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <main class="main">
+      <article id="content" class="markdown-body"><div class="empty">正在加载文档...</div></article>
+    </main>
+    <aside class="side">
+      <h3>选择项目</h3>
+      <div id="docList"></div>
+    </aside>
+  </div>
+  <script>
+    // 允许通过 URL 参数 ?file=文件名 直接打开；未提供时默认打开指定文档
+    const urlFileParam = new URLSearchParams(location.search).get('file');
+    const DEFAULT_DOC = 'docs/【小白】【详细】如何让别人使用你的本地大模型（LM studio + frp）.md';
+    const INITIAL_DOC = urlFileParam ? ('docs/' + urlFileParam) : DEFAULT_DOC;
+
+    const md = window.markdownit({
+      html: false,
+      linkify: true,
+      highlight: (str, lang) => {
+        try { return '<pre class="hljs"><code>' + hljs.highlight(str, { language: lang }).value + '</code></pre>'; }
+        catch { return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>'; }
+      }
+    });
+
+    async function loadDoc(path) {
+      try {
+        const res = await fetch(encodeURI(path));
+        if (!res.ok) throw new Error('fetch-failed');
+        const text = await res.text();
+        const html = md.render(text);
+        const sanitize = (window.DOMPurify && DOMPurify.sanitize) ? (h)=>DOMPurify.sanitize(h) : (h)=>h;
+        document.getElementById('content').innerHTML = sanitize(html);
+      } catch (e) {
+        const msg = e && e.message === 'fetch-failed' ? '无法加载 Markdown 文件（网络或路径问题）。' : '渲染失败：' + (e.message || e);
+        document.getElementById('content').innerHTML = '<div class="empty">' + msg + '</div>';
+      }
+    }
+
+    // 左侧项目列表：从 docs/docs.json 读取
+    async function loadList(){
+      try {
+        // 切换为 PHP 清单接口，便于无 Node 环境部署
+        const res = await fetch('../docs/list.php?ts=' + Date.now());
+        if (!res.ok) throw new Error('no-list');
+        const list = await res.json();
+        const box = document.getElementById('docList');
+        box.innerHTML='';
+        list.forEach(item=>{
+          const el = document.createElement('div');
+          el.className='doc-item';
+          el.textContent = item.title || item.file;
+          el.onclick = ()=>{
+            document.querySelectorAll('.doc-item').forEach(x=>x.classList.remove('active'));
+            el.classList.add('active');
+            loadDoc('../docs/' + item.file);
+          };
+          box.appendChild(el);
+        });
+        const first = box.querySelector('.doc-item');
+        if (first) first.click();
+      } catch (e) {
+        document.getElementById('content').innerHTML = '<div class="empty">未找到文档清单，请检查 docs/list.php 是否可访问。</div>';
+      }
+    }
+
+    if (location.protocol === 'file:') {
+      document.getElementById('content').innerHTML = '<div class="empty">当前是 file:// 打开，请运行 npm start 后通过 http://localhost:5430/md-viewer.html 访问。</div>';
+    } else {
+      loadList();
+    }
+  </script>
+</body>
+</html>
+
+

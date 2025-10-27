@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>山羊の前端小窝</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            transition: .2s;
+        }
+
+        :root {
+            --bgColor: white;
+            --border: black;
+            --inputColor: black;
+            --outlineColor: rgb(60, 115, 235);
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bgColor);
+        }
+
+        body.show-password {
+            --bgColor: rgba(0, 0, 0, 0.9);
+            --inputColor: white;
+            --border: rgb(255, 255, 255);
+        }
+
+        .shell {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-image: url(./星空.png);
+            background-size: cover;
+        }
+
+        form {
+            transform: translate3d(0, 0, 0);
+            padding: 50px;
+            border: 20px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 10px 10px 10px #00000065;
+        }
+
+        form>*+* {
+            margin-top: 15px;
+        }
+
+        .form-item>*+* {
+            margin-top: 0.5rem;
+        }
+
+        h2,
+        label,
+        input,
+        button {
+            font-size: 2rem;
+            font-family: '优设标题黑';
+            color: var(--inputColor);
+        }
+
+        h2 {
+            font-size: 4rem;
+            margin: 0;
+        }
+
+        label:focus,
+        input:focus,
+        button:focus {
+            outline-offset: 2px;
+        }
+
+        label::-moz-focus-inner,
+        input::-moz-focus-inner,
+        button::-moz-focus-inner {
+            border: none;
+        }
+
+        label[id=password],
+        input[id=password],
+        button[id=password] {
+            color: black;
+        }
+
+        button {
+            border: none;
+        }
+
+        [id=submit] {
+            cursor: pointer;
+            width: 100%;
+            margin: 20px 0 0 2px;
+            padding: 0.75rem 1.25rem;
+            color: var(--bgColor);
+            background-color: var(--inputColor);
+            box-shadow: 4px 4px 0 rgba(30, 144, 255, 0.2);
+        }
+
+        [id=submit]:active {
+            transform: translateY(1px);
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        input {
+            padding: 0.75rem 4rem 0.75rem 0.75rem;
+            width: 100%;
+            border: 2px solid transparent;
+            border-radius: 0;
+            background-color: transparent;
+            box-shadow: inset 0 0 0 2px black,
+                inset 6px 6px 0 rgba(30, 144, 255, 0.2),
+                3px 3px 0 rgba(30, 144, 255, 0.2);
+            -webkit-appearance: none;
+        }
+
+        input:focus {
+            outline-offset: 1px;
+        }
+
+        .show-password input {
+            box-shadow: inset 0 0 0 2px black;
+            border: 2px dashed white;
+        }
+
+        .show-password input:focus {
+            outline: none;
+            border-color: rgb(255, 255, 145);
+        }
+
+        /* 设置眼睛按钮样式 */
+        [id=eyeball] {
+            --size: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            outline: none;
+            position: absolute;
+            top: 50%;
+            right: 0.75rem;
+            border: none;
+            background-color: transparent;
+            transform: translateY(-50%);
+        }
+
+        [id=eyeball]:active {
+            transform: translateY(calc(-50% + 1px));
+        }
+
+        .eye {
+            width: var(--size);
+            height: var(--size);
+            border: 2px solid var(--inputColor);
+            border-radius: calc(var(--size) / 1.5) 0;
+            transform: rotate(45deg);
+        }
+
+        .eye:before,
+        .eye:after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            margin: auto;
+            border-radius: 100%;
+        }
+
+        .eye:before {
+            width: 35%;
+            height: 35%;
+            background-color: var(--inputColor);
+        }
+
+        .eye:after {
+            width: 65%;
+            height: 65%;
+            border: 2px solid var(--inputColor);
+            border-radius: 100%;
+        }
+
+        /* 设置光束样式 */
+        [id=beam] {
+            position: absolute;
+            top: 50%;
+            right: 1.75rem;
+            clip-path: polygon(100% 50%, 100% 50%, 0 0, 0 100%);
+            width: 100vw;
+            height: 25vw;
+            z-index: 1;
+            mix-blend-mode: multiply;
+            transition: transform 200ms ease-out;
+            transform-origin: 100% 50%;
+            transform: translateY(-50%) rotate(var(--beamDegrees, 0));
+            pointer-events: none;
+        }
+
+        .show-password [id=beam] {
+            background: rgb(255, 255, 145);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="shell">
+        <form>
+            <h2>LOGIN</h2>
+            <div class="form-item">
+                <label for="username">Username</label>
+                <div class="input-wrapper">
+                    <input type="text" id="username" />
+                </div>
+            </div>
+            <div class="form-item">
+                <label for="password">Password</label>
+                <div class="input-wrapper">
+                    <input type="password" id="password" />
+                    <button type="button" id="eyeball">
+                        <div class="eye"></div>
+                    </button>
+                    <div id="beam"></div>
+                </div>
+            </div>
+            <button id="submit">Sign in</button>
+        </form>
+    </div>
+    <script>
+        const root = document.documentElement;
+        const eye = document.querySelector('#eyeball');
+        const beam = document.querySelector('#beam');
+        const passwordInput = document.querySelector('#password');
+
+        // 使用视口坐标统一计算，避免页面滚动造成的偏移误差
+        root.addEventListener('mousemove', (e) => {
+            const rect = beam.getBoundingClientRect();
+            const beamCX = rect.left + rect.width; // transform-origin 在右侧中点
+            const beamCY = rect.top + rect.height / 2;
+            const rad = Math.atan2(e.clientY - beamCY, e.clientX - beamCX);
+            const deg = rad * (180 / Math.PI);
+            root.style.setProperty('--beamDegrees', `${deg}deg`);
+        });
+
+        eye.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.body.classList.toggle('show-password');
+            passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+            passwordInput.focus();
+        });
+    </script>
+</body>
+
+</html>
+
+

@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "dompurify": "^3.2.6",
+    "github-markdown-css": "^5.8.1",
+    "highlight.js": "^11.11.1",
+    "iconv-lite": "^0.7.0",
+    "markdown-it": "^14.1.0",
+    "markdown-it-anchor": "^9.2.0",
+    "markdown-it-toc-done-right": "^4.2.0"
+  },
+  "devDependencies": {
+    "serve": "^14.2.4"
+  },
+  "name": "aiu-website",
+  "private": "true",
+  "scripts": {
+    "start": "serve -l 5173 .",
+    "docs:gen": "node scripts/gen-docs-json.js"
+  }
+}

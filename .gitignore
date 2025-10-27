@@ -1,0 +1,53 @@
+# 依赖包
+node_modules/
+
+# 环境配置文件
+.env
+.env.local
+.env.*.local
+
+# 编辑器配置
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 日志文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 临时文件
+*.tmp
+*.temp
+.cache/
+
+# 压缩包（如果不需要版本控制）
+*.zip
+*.rar
+*.7z
+
+# 个人配置文件示例
+config.local.php
+chat.local.html
+
+# PHP缓存
+*.php~
+.phpunit.result.cache
+
+# 上传的用户文件（如果有的话）
+uploads/
+avatars/
+
+# 数据库备份
+*.sql
+*.sql.gz
+backup/
+

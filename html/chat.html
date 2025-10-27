@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>答疑解惑 · AI 聊天</title>
+  <style>
+    :root { --bg:#e4e9f5; --card:#ffffff; --border:#e5e7eb; --primary:#667eea; --text:#111827; }
+    * { box-sizing: border-box; }
+    html, body { height:100%; }
+    body { margin:0; font-family:'Microsoft YaHei', Arial, sans-serif; color:var(--text); background:#000 url('../photo/星空.png') center/cover fixed no-repeat; }
+
+    .stage { width: 900px; max-width: 900px; margin: 18px auto; padding: 0 16px; }
+    .chat-card { background:var(--card); border:1px solid var(--border); border-radius:18px; box-shadow:0 10px 30px rgba(0,0,0,.06), 0 0 0 1px rgba(165,180,252,.5) inset, 0 0 24px rgba(102,126,234,.18); display:flex; flex-direction:column; height: 86vh; position:relative; }
+
+    .chat-header { padding:14px 18px; border-bottom:1px solid var(--border); font-weight:700; color:#374151; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .clear-btn { padding:6px 12px; font-size:12px; background:linear-gradient(135deg,#f43f5e,#8b5cf6); color:#fff; border:none; border-radius:8px; cursor:pointer; box-shadow:0 4px 10px rgba(139,92,246,.25); }
+    .clear-btn:hover { filter:brightness(1.05); }
+
+    .chat-body { flex:1; padding:18px; overflow-y:auto; overflow-x:hidden; display:flex; flex-direction:column; gap:14px; }
+
+    .msg { max-width: 70%; padding:12px 16px; border-radius:18px; line-height:1.6; position:relative; }
+    .msg.ai { align-self:flex-start; background:#f9fafb; border:1px solid var(--border); border-bottom-left-radius:6px; }
+    .msg.user { align-self:flex-end; background:var(--primary); color:#fff; border-bottom-right-radius:6px; }
+
+    /* 用户行：右侧头像，防止超出产生横向滚动 */
+    .user-row { display:flex; gap:12px; align-items:flex-start; justify-content:flex-end; }
+    .user-avatar { width:48px; height:48px; border-radius:50%; background:#e0e7ff; border:2px solid #c7d2fe; color:#374151; display:flex; align-items:center; justify-content:center; flex:0 0 48px; font-weight:700; }
+
+    .input-bar { padding:14px 18px; border-top:1px solid var(--border); display:flex; gap:12px; align-items:center; position:sticky; bottom:0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); background: transparent; }
+    #poda { flex:1; display:flex; align-items:center; justify-content:center; position:relative; width:100%; }
+    /* 霓虹输入框：自适应父容器宽度 */
+    .white, .border, .darkBorderBg, .glow { height:60px; width:100%; position:absolute; overflow:hidden; z-index:-1; border-radius:12px; filter:blur(3px); }
+    .glow { filter:blur(30px); opacity:.4; height:100px; }
+    .glow:before { content:""; z-index:-2; top:50%; left:50%; transform:translate(-50%,-50%) rotate(60deg); position:absolute; width:999px; height:999px; background-repeat:no-repeat; background-position:0 0; background-image:conic-gradient(#000,#402fb5 5%,#000 38%,#000 50%,#cf30aa 60%,#000 87%); transition:all 2s; }
+    .white { filter:blur(2px); border-radius:10px; }
+    .white::before { content:""; z-index:-2; top:50%; left:50%; transform:translate(-50%,-50%) rotate(83deg); position:absolute; width:600px; height:600px; background-repeat:no-repeat; background-position:0 0; filter:brightness(1.4); background-image:conic-gradient(rgba(0,0,0,0) 0%, #a099d8, rgba(0,0,0,0) 8%, rgba(0,0,0,0) 50%, #dfa2da, rgba(0,0,0,0) 58%); transition:all 2s; }
+    .border { filter:blur(.5px); border-radius:11px; }
+    .border::before { content:""; z-index:-2; top:50%; left:50%; transform:translate(-50%,-50%) rotate(70deg); position:absolute; width:600px; height:600px; filter:brightness(1.3); background-repeat:no-repeat; background-position:0 0; background-image:conic-gradient(#1c191c,#402fb5 5%,#1c191c 14%,#1c191c 50%,#cf30aa 60%,#1c191c 64%); transition:all 2s; }
+    .darkBorderBg::before { content:""; z-index:-2; top:50%; left:50%; transform:translate(-50%,-50%) rotate(82deg); position:absolute; width:600px; height:600px; background-repeat:no-repeat; background-position:0 0; background-image:conic-gradient(rgba(0,0,0,0), #18116a, rgba(0,0,0,0) 10%, rgba(0,0,0,0) 50%, #6e1b60, rgba(0,0,0,0) 60%); transition:all 2s; }
+    #poda:hover > .darkBorderBg::before { transform:translate(-50%,-50%) rotate(262deg); }
+    #poda:hover > .glow:before { transform:translate(-50%,-50%) rotate(240deg); }
+    #poda:hover > .white:before { transform:translate(-50%,-50%) rotate(263deg); }
+    #poda:hover > .border:before { transform:translate(-50%,-50%) rotate(250deg); }
+    #poda:focus-within > .darkBorderBg:before { transform:translate(-50%,-50%) rotate(442deg); transition:all 4s; }
+    #poda:focus-within > .glow:before { transform:translate(-50%,-50%) rotate(420deg); transition:all 4s; }
+    #poda:focus-within > .white:before { transform:translate(-50%,-50%) rotate(443deg); transition:all 4s; }
+    #poda:focus-within > .border:before { transform:translate(-50%,-50%) rotate(430deg); transition:all 4s; }
+    #main { position:relative; width:100%; }
+    .input { background-color:#010201; border:none; width:100%; height:56px; border-radius:10px; color:#fff; padding-left:16px; padding-right:56px; font-size:16px; position:relative; z-index:1; }
+    .input::placeholder { color:#c0b9c0; }
+    .input:focus { outline:none; }
+    #input-mask { pointer-events:none; width:100px; height:20px; position:absolute; background:linear-gradient(90deg,transparent,black); top:18px; left:70px; z-index:0; }
+    #pink-mask { pointer-events:none; width:30px; height:20px; position:absolute; background:#cf30aa; top:10px; left:5px; filter:blur(20px); opacity:.8; transition:all 2s; z-index:0; }
+    #main:hover > #pink-mask { opacity:0; }
+    /* 右侧“发送(回车)”按钮，内嵌到输入框 */
+    #send-icon { position:absolute; top:8px; right:8px; display:flex; align-items:center; justify-content:center; z-index:2; height:40px; width:40px; border-radius:10px; background:linear-gradient(180deg,#161329, black, #1d1b4b); border:1px solid transparent; cursor:pointer; }
+    .filterBorder { height:42px; width:40px; position:absolute; overflow:hidden; top:7px; right:7px; border-radius:10px; }
+    .filterBorder::before { content:""; top:50%; left:50%; transform:translate(-50%,-50%) rotate(90deg); position:absolute; width:600px; height:600px; background-repeat:no-repeat; background-position:0 0; filter:brightness(1.35); background-image:conic-gradient(rgba(0,0,0,0), #3d3a4f, rgba(0,0,0,0) 50%, rgba(0,0,0,0) 50%, #3d3a4f, rgba(0,0,0,0) 100%); animation:rotate 4s linear infinite; }
+    /* 删除左侧放大镜，故不需要 #search-icon 样式 */
+    @keyframes rotate { 100% { transform: translate(-50%, -50%) rotate(450deg); } }
+    /* 外部发送按钮移除，不再需要 */
+
+    .hint { padding:14px; text-align:center; color:#6b7280; }
+
+    .overlay { position:absolute; inset:0; border-radius:18px; background:rgba(255,255,255,.85); display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; text-align:center; padding:20px; }
+    .overlay.show { display:flex; }
+    .overlay a { color:#4f46e5; text-decoration:none; border:1px solid #c7d2fe; border-radius:10px; padding:8px 12px; background:#eef2ff; }
+
+    /* AI 行布局与头像（左圆右气泡） */
+    .ai-row { display:flex; gap:12px; align-items:flex-start; }
+    .ai-avatar { width:64px; height:64px; border-radius:50%; border:2px solid #cbd5e1; background:#fff; overflow:hidden; display:flex; align-items:center; justify-content:center; flex:0 0 64px; }
+    /* 让 12em 的跑轮精确适配 48px 圆，避免被裁切/偏移 */
+    .ai-avatar .wheel-and-hamster { width:100%; height:100%; font-size:4px; }
+
+    /* AI 头像：仓鼠跑轮 */
+    .wheel-and-hamster { --dur: 1s; position: relative; width: 12em; height: 12em; font-size: 14px; }
+    .wheel, .hamster, .hamster div, .spoke { position: absolute; }
+    .wheel, .spoke { border-radius: 50%; top: 0; left: 0; width: 100%; height: 100%; }
+    .wheel { background: radial-gradient(100% 100% at center,hsla(0,0%,60%,0) 47.8%,hsl(0,0%,60%) 48%); z-index: 2; }
+    .hamster { animation: hamster var(--dur) ease-in-out infinite; top: 50%; left: calc(50% - 3.5em); width: 7em; height: 3.75em; transform: rotate(4deg) translate(-0.8em,1.85em); transform-origin: 50% 0; z-index: 1; }
+    .hamster__head { animation: hamsterHead var(--dur) ease-in-out infinite; background: hsl(30,90%,55%); border-radius: 70% 30% 0 100% / 40% 25% 25% 60%; box-shadow: 0 -0.25em 0 hsl(30,90%,80%) inset, 0.75em -1.55em 0 hsl(30,90%,90%) inset; top: 0; left: -2em; width: 2.75em; height: 2.5em; transform-origin: 100% 50%; }
+    .hamster__ear { animation: hamsterEar var(--dur) ease-in-out infinite; background: hsl(0,90%,85%); border-radius: 50%; box-shadow: -0.25em 0 hsl(30,90%,55%) inset; top: -0.25em; right: -0.25em; width: 0.75em; height: 0.75em; transform-origin: 50% 75%; }
+    .hamster__eye { animation: hamsterEye var(--dur) linear infinite; background-color: hsl(0,0%,0%); border-radius: 50%; top: 0.375em; left: 1.25em; width: 0.5em; height: 0.5em; }
+    .hamster__nose { background: hsl(0,90%,75%); border-radius: 35% 65% 85% 15% / 70% 50% 50% 30%; top: 0.75em; left: 0; width: 0.2em; height: 0.25em; }
+    .hamster__body { animation: hamsterBody var(--dur) ease-in-out infinite; background: hsl(30,90%,90%); border-radius: 50% 30% 50% 30% / 15% 60% 40% 40%; box-shadow: 0.1em 0.75em 0 hsl(30,90%,55%) inset, 0.15em -0.5em 0 hsl(30,90%,80%) inset; top: 0.25em; left: 2em; width: 4.5em; height: 3em; transform-origin: 17% 50%; transform-style: preserve-3d; }
+    .hamster__limb--fr, .hamster__limb--fl { clip-path: polygon(0 0,100% 0,70% 80%,60% 100%,0% 100%,40% 80%); top: 2em; left: 0.5em; width: 1em; height: 1.5em; transform-origin: 50% 0; }
+    .hamster__limb--fr { animation: hamsterFRLimb var(--dur) linear infinite; background: linear-gradient(hsl(30,90%,80%) 80%,hsl(0,90%,75%) 80%); transform: rotate(15deg) translateZ(-1px); }
+    .hamster__limb--fl { animation: hamsterFLLimb var(--dur) linear infinite; background: linear-gradient(hsl(30,90%,90%) 80%,hsl(0,90%,85%) 80%); transform: rotate(15deg); }
+    .hamster__limb--br, .hamster__limb--bl { border-radius: 0.75em 0.75em 0 0; clip-path: polygon(0 0,100% 0,100% 30%,70% 90%,70% 100%,30% 100%,40% 90%,0% 30%); top: 1em; left: 2.8em; width: 1.5em; height: 2.5em; transform-origin: 50% 30%; }
+    .hamster__limb--br { animation: hamsterBRLimb var(--dur) linear infinite; background: linear-gradient(hsl(30,90%,80%) 90%,hsl(0,90%,75%) 90%); transform: rotate(-25deg) translateZ(-1px); }
+    .hamster__limb--bl { animation: hamsterBLLimb var(--dur) linear infinite; background: linear-gradient(hsl(30,90%,90%) 90%,hsl(0,90%,85%) 90%); transform: rotate(-25deg); }
+    .hamster__tail { animation: hamsterTail var(--dur) linear infinite; background: hsl(0,90%,85%); border-radius: 0.25em 50% 50% 0.25em; box-shadow: 0 -0.2em 0 hsl(0,90%,75%) inset; top: 1.5em; right: -0.5em; width: 1em; height: 0.5em; transform: rotate(30deg) translateZ(-1px); transform-origin: 0.25em 0.25em; }
+    .spoke { animation: spoke var(--dur) linear infinite; background: radial-gradient(100% 100% at center,hsl(0,0%,60%) 4.8%,hsla(0,0%,60%,0) 5%), linear-gradient(hsla(0,0%,55%,0) 46.9%,hsl(0,0%,65%) 47% 52.9%,hsla(0,0%,65%,0) 53%) 50% 50% / 99% 99% no-repeat; }
+    @keyframes hamster { from, to { transform: rotate(4deg) translate(-0.8em,1.85em);} 50% { transform: rotate(0) translate(-0.8em,1.85em);} }
+    @keyframes hamsterHead { from, 25%, 50%, 75%, to { transform: rotate(0);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(8deg);} }
+    @keyframes hamsterEye { from, 90%, to { transform: scaleY(1);} 95% { transform: scaleY(0);} }
+    @keyframes hamsterEar { from, 25%, 50%, 75%, to { transform: rotate(0);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(12deg);} }
+    @keyframes hamsterBody { from, 25%, 50%, 75%, to { transform: rotate(0);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(-2deg);} }
+    @keyframes hamsterFRLimb { from, 25%, 50%, 75%, to { transform: rotate(50deg) translateZ(-1px);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(-30deg) translateZ(-1px);} }
+    @keyframes hamsterFLLimb { from, 25%, 50%, 75%, to { transform: rotate(-30deg);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(50deg);} }
+    @keyframes hamsterBRLimb { from, 25%, 50%, 75%, to { transform: rotate(-60deg) translateZ(-1px);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(20deg) translateZ(-1px);} }
+    @keyframes hamsterBLLimb { from, 25%, 50%, 75%, to { transform: rotate(20deg);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(-60deg);} }
+    @keyframes hamsterTail { from, 25%, 50%, 75%, to { transform: rotate(30deg) translateZ(-1px);} 12.5%, 37.5%, 62.5%, 87.5% { transform: rotate(10deg) translateZ(-1px);} }
+    @keyframes spoke { from { transform: rotate(0);} to { transform: rotate(-1turn);} }
+
+    /* 动画默认暂停，思考时开启（running） */
+    .wheel-and-hamster, .wheel-and-hamster .hamster, .wheel-and-hamster .hamster div, .wheel-and-hamster .spoke { animation-play-state: paused !important; }
+    .wheel-and-hamster.running, .wheel-and-hamster.running .hamster, .wheel-and-hamster.running .hamster div, .wheel-and-hamster.running .spoke { animation-play-state: running !important; }
+
+    @media (max-width: 960px) {
+      .stage { width: calc(100% - 24px); max-width: 100%; }
+      .chat-card { height: 88vh; box-shadow:none; border-radius:12px; }
+      .glow { opacity:.25; }
+    }
+  </style>
+  <link rel="stylesheet" href="../node_modules/github-markdown-css/github-markdown.css">
+  <link rel="stylesheet" href="../node_modules/highlight.js/styles/github.min.css">
+  <script src="../node_modules/markdown-it/dist/markdown-it.min.js"></script>
+  <script src="../node_modules/dompurify/dist/purify.min.js"></script>
+  <script src="../node_modules/highlight.js/build/highlight.min.js"></script>
+  <script>
+    (function(){
+      function ensure(src, test){ if (test()) return; var s=document.createElement('script'); s.src=src; s.defer=true; document.head.appendChild(s); }
+      ensure('https://cdn.jsdelivr.net/npm/markdown-it@13.0.2/dist/markdown-it.min.js', function(){ return !!window.markdownit; });
+      ensure('https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js', function(){ return !!window.DOMPurify; });
+      ensure('https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js', function(){ return !!(window.hljs && hljs.highlight); });
+    })();
+  </script>
+</head>
+<body>
+  <div class="stage">
+    <div class="chat-card" id="chatCard">
+      <div class="chat-header">答疑解惑<button id="clearHistory" class="clear-btn">清空聊天</button></div>
+      <div class="chat-body" id="chatBody"></div>
+      </div>
+      <div class="input-bar">
+        <div id="poda">
+          <div class="glow"></div>
+          <div class="darkBorderBg"></div>
+          <div class="darkBorderBg"></div>
+          <div class="darkBorderBg"></div>
+          <div class="white"></div>
+          <div class="border"></div>
+          <div id="main">
+            <input placeholder="提问报名、协会相关问题吧~" type="text" name="text" class="input" id="input" />
+            <div id="input-mask"></div>
+            <div id="pink-mask"></div>
+            <div class="filterBorder"></div>
+            <div id="send-icon" title="回车发送">
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d6d6e6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 10 13 14 22 3"></polyline>
+                <path d="M21 21H3v-7"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="loginOverlay">
+        <div>请先登录账号后再进行聊天。</div>
+        <a href="sign.html">前往登录/注册</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Markdown 渲染器（AI消息用）
+    const md = window.markdownit({
+      html: false,
+      linkify: true,
+      highlight: (str, lang) => {
+        try { return hljs.highlight(str, { language: lang }).value; }
+        catch { return md.utils.escapeHtml(str); }
+      }
+    });
+    const renderMarkdown = (raw) => {
+      try {
+        const html = md.render(raw || '');
+        return (window.DOMPurify && DOMPurify.sanitize) ? DOMPurify.sanitize(html) : html;
+      } catch(e) { return (raw || ''); }
+    };
+    // 登录校验
+    const STORAGE_KEYS = { session: 'aiu_session' };
+    function getSession(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.session)); } catch { return null; } }
+    function requireLogin(){ const s = getSession(); return s && s.username; }
+
+    const overlay = document.getElementById('loginOverlay');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send-icon');
+    const bodyEl = document.getElementById('chatBody');
+    const clearChatBtn = document.getElementById('clearHistory'); // Changed from clearChatBtn to clearHistory
+
+    // 当前登录用户名，用于传递给后端标识用户
+    let currentUser = 'guest';
+    if (requireLogin()) {
+      const s = getSession();
+      currentUser = (s && s.username) || 'guest';
+    }
+
+    // 本地仅用于显示的聊天记录（按用户隔离保存）
+    let historyMessages = [];
+    let conversationId = '';
+    const CHAT_KEY_BASE = 'aiu_chat_history_display';
+    function chatKey(){ return CHAT_KEY_BASE + '_' + currentUser; }
+    function saveChatHistory(){
+      try { localStorage.setItem(chatKey(), JSON.stringify({ conversationId, messages: historyMessages })); } catch(e) {}
+    }
+    // 加载时避免重复写入的标志
+    let restoringHistory = false;
+    function loadChatHistory(){
+      try {
+        const raw = localStorage.getItem(chatKey());
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        historyMessages = Array.isArray(data.messages) ? data.messages : [];
+        if (data.conversationId) conversationId = data.conversationId;
+        if (historyMessages.length){
+          bodyEl.innerHTML = '';
+          restoringHistory = true;
+          historyMessages.forEach(m => addMsg(m.content, m.role));
+          restoringHistory = false;
+          return true;
+        }
+      } catch(e) {}
+      return false;
+    }
+
+    if (!requireLogin()) {
+      overlay.classList.add('show');
+      inputEl.disabled = true; if (sendBtn) sendBtn.style.pointerEvents='none';
+    }
+
+    // Dify API（可替换为你的后端代理）
+    const API_URL = 'https://api.dify.ai/v1/chat-messages';
+    const API_KEY = 'your-dify-api-key-here'; // 请在此处配置你的Dify API Key（不要提交到公开仓库）
+    // let conversationId = ''; // This line is now redundant as conversationId is managed locally
+
+    function scrollToBottom(){ bodyEl.scrollTop = bodyEl.scrollHeight; }
+
+    // 仓鼠跑轮模板
+    const WHEEL_HTML = `
+      <div aria-label="Orange and tan hamster running in a metal wheel" role="img" class="wheel-and-hamster">
+        <div class="wheel"></div>
+        <div class="hamster">
+          <div class="hamster__body">
+            <div class="hamster__head">
+              <div class="hamster__ear"></div>
+              <div class="hamster__eye"></div>
+              <div class="hamster__nose"></div>
+            </div>
+            <div class="hamster__limb hamster__limb--fr"></div>
+            <div class="hamster__limb hamster__limb--fl"></div>
+            <div class="hamster__limb hamster__limb--br"></div>
+            <div class="hamster__limb hamster__limb--bl"></div>
+            <div class="hamster__tail"></div>
+          </div>
+        </div>
+        <div class="spoke"></div>
+      </div>`;
+
+    function addMsg(text, role){
+      if (role === 'user') {
+        const row = document.createElement('div');
+        row.className = 'user-row';
+        const bubble = document.createElement('div');
+        bubble.className = 'msg user';
+        bubble.textContent = text;
+        const av = document.createElement('div');
+        av.className = 'user-avatar';
+        av.textContent = '我';
+        row.appendChild(bubble);
+        row.appendChild(av);
+        bodyEl.appendChild(row);
+        if (!restoringHistory) { historyMessages.push({ role:'user', content:text }); saveChatHistory(); }
+        scrollToBottom();
+        return bubble;
+      } else {
+        const bubble = document.createElement('div');
+        bubble.className = 'msg ai';
+        bubble.innerHTML = renderMarkdown(text);
+        bodyEl.appendChild(bubble);
+        if (!restoringHistory) { historyMessages.push({ role:'ai', content:text }); saveChatHistory(); }
+        scrollToBottom();
+        return bubble;
+      }
+    }
+
+    function addAiThinking(initialText='正在思考…'){
+      const row = document.createElement('div');
+      row.className = 'ai-row';
+      const avatar = document.createElement('div');
+      avatar.className = 'ai-avatar';
+      avatar.innerHTML = WHEEL_HTML;
+      const wheel = avatar.querySelector('.wheel-and-hamster');
+      const bubble = document.createElement('div');
+      bubble.className = 'msg ai';
+      bubble.textContent = initialText;
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      bodyEl.appendChild(row);
+      scrollToBottom();
+      return { bubble, wheel };
+    }
+
+    // 仅用于从本地历史渲染（带头像但不启动动画）
+    function addAiFromHistory(text){
+      const row = document.createElement('div');
+      row.className = 'ai-row';
+      const avatar = document.createElement('div');
+      avatar.className = 'ai-avatar';
+      avatar.innerHTML = WHEEL_HTML;
+      const wheel = avatar.querySelector('.wheel-and-hamster');
+      if (wheel) wheel.classList.remove('running');
+      const bubble = document.createElement('div');
+      bubble.className = 'msg ai';
+      bubble.innerHTML = renderMarkdown(text);
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      bodyEl.appendChild(row);
+      scrollToBottom();
+    }
+
+    function addUserFromHistory(text){
+      const row = document.createElement('div');
+      row.className = 'user-row';
+      const bubble = document.createElement('div');
+      bubble.className = 'msg user';
+      bubble.textContent = text;
+      const av = document.createElement('div');
+      av.className = 'user-avatar';
+      av.textContent = '我';
+      row.appendChild(bubble);
+      row.appendChild(av);
+      bodyEl.appendChild(row);
+      scrollToBottom();
+    }
+
+    function loadChatHistory(){
+      try {
+        const raw = localStorage.getItem('aiu_chat_history_display_' + currentUser);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        historyMessages = Array.isArray(data.messages) ? data.messages : [];
+        if (data.conversationId) conversationId = data.conversationId;
+        if (!historyMessages.length) return false;
+        bodyEl.innerHTML = '';
+        historyMessages.forEach(m => {
+          if (m.role === 'user') addUserFromHistory(m.content); else addAiFromHistory(m.content);
+        });
+        return true;
+      } catch(e) { return false; }
+    }
+
+    // 写入一条默认欢迎消息（清空/首次进入时使用）
+    function ensureWelcome(){
+      historyMessages = [];
+      conversationId = '';
+      bodyEl.innerHTML = '';
+      const welcome = addAiThinking('你好呀新同学！我是超强螺旋升天惊天霹雳无敌agent，是SCAU人工智能协会的专属小助手~ 欢迎你来了解我们协会！我们是一个超有活力的社团，专注于人工智能技术的学习、分享和创新，无论你是刚刚接触AI还是已经有一定基础，这里都有适合你的活动和伙伴！想知道些什么呢？比如我们的日常活动有哪些？或者怎么成为我们的一员？随便问，我超乐意为你解答！');
+      if (welcome && welcome.wheel) welcome.wheel.classList.remove('running');
+      historyMessages.push({ role:'ai', content:'你好呀新同学！我是超强螺旋升天惊天霹雳无敌agent，是SCAU人工智能协会的专属小助手~ 欢迎你来了解我们协会！我们是一个超有活力的社团，专注于人工智能技术的学习、分享和创新，无论你是刚刚接触AI还是已经有一定基础，这里都有适合你的活动和伙伴！想知道些什么呢？比如我们的日常活动有哪些？或者怎么成为我们的一员？随便问，我超乐意为你解答！' });
+      saveChatHistory();
+    }
+
+    async function send(){
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+      inputEl.disabled = true; if (sendBtn) sendBtn.style.pointerEvents='none';
+
+      addMsg(text, 'user');
+      const aiRow = addAiThinking();
+      aiRow.wheel.classList.add('running');
+
+      try {
+        // 首选流式
+        if (window.ReadableStream && window.TextDecoder) {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inputs:{}, query:text, response_mode:'streaming', conversation_id:conversationId, user: currentUser })
+          });
+          if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let done = false; let buffer = ''; let answer = '';
+          while (!done) {
+            const { value, done: rDone } = await reader.read();
+            if (rDone) break;
+            buffer += decoder.decode(value, { stream: true });
+            const chunks = buffer.split('\n\n');
+            buffer = chunks.pop();
+            for (const chunk of chunks) {
+              const line = chunk.trim();
+              if (!line.startsWith('data:')) continue;
+              const payload = line.replace(/^data:\s*/, '');
+              if (payload === '[DONE]') { done = true; break; }
+              try {
+                const json = JSON.parse(payload);
+                if (json.answer) {
+                  answer += json.answer;
+                  aiRow.bubble.textContent = answer; // 流式期间用纯文本，性能更佳
+                  scrollToBottom();
+                }
+                if (json.conversation_id) conversationId = json.conversation_id;
+              } catch(_) { /* ignore parse errors */ }
+            }
+          }
+          // 最终一次性渲染为 Markdown
+          aiRow.bubble.innerHTML = renderMarkdown(answer || '（无回复）');
+          historyMessages.push({ role:'ai', content:answer || '（无回复）' });
+          saveChatHistory();
+        } else {
+          // 不支持流式的环境，回退为阻塞模式
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inputs:{}, query:text, response_mode:'blocking', conversation_id:conversationId, user: currentUser })
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data.conversation_id) conversationId = data.conversation_id;
+          const answer = data.answer || '（无回复）';
+          aiRow.bubble.innerHTML = renderMarkdown(answer);
+          historyMessages.push({ role:'ai', content:answer });
+          saveChatHistory();
+        }
+      } catch (e) {
+        const err = '出错了：' + (e.message || e);
+        aiRow.bubble.innerHTML = renderMarkdown(err);
+        historyMessages.push({ role:'ai', content:err });
+        saveChatHistory();
+      } finally {
+        aiRow.wheel.classList.remove('running');
+        inputEl.disabled = false; if (sendBtn) sendBtn.style.pointerEvents='auto'; inputEl.focus();
+      }
+    }
+
+    // 默认欢迎语：优先加载历史
+    (function(){
+      const loaded = loadChatHistory();
+      if (!loaded){
+        const hello = addAiThinking('你好，我是协会微调的agent，可以向我提问与报名以及与协会有关的事噢~');
+        hello.wheel.classList.remove('running');
+      }
+    })();
+
+    if (sendBtn) sendBtn.addEventListener('click', send);
+    inputEl.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+
+    // 清空聊天记录
+    if (clearChatBtn) {
+      clearChatBtn.addEventListener('click', () => {
+        try { localStorage.removeItem(chatKey()); } catch(e) {}
+        ensureWelcome();
+      });
+    }
+  </script>
+</body>
+</html>
+
+

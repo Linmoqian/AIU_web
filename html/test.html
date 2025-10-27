@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BMI → 最佳时点交互查询</title>
+  <style>
+    :root{
+      --bg:#0f172a;            /* 背景深蓝 */
+      --card:#111827;          /* 卡片深灰 */
+      --muted:#94a3b8;         /* 次级文字 */
+      --text:#e5e7eb;          /* 主文字 */
+      --accent:#22c55e;        /* 绿色强调 */
+      --warning:#f59e0b;       /* 提醒色 */
+      --danger:#ef4444;        /* 错误色 */
+      --p1:#16a34a; --p2:#22c55e; --p3:#06b6d4; --p4:#3b82f6; --p5:#8b5cf6;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0; padding:32px; background: radial-gradient(1200px 600px at 20% -10%, #0b1225 0%, #0f172a 40%, #0b1120 100%);
+      color:var(--text); font: 14px/1.6 "Microsoft YaHei", "Segoe UI", Roboto, system-ui, -apple-system, Arial;
+    }
+    .container{ max-width: 920px; margin: 0 auto; }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 22px 22px 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      backdrop-filter: blur(6px);
+    }
+    h1{ margin:0 0 8px; font-size: 22px; letter-spacing:.5px; }
+    .sub{ color:var(--muted); margin-bottom:18px; }
+
+    .inputs{ display:grid; grid-template-columns: 1.2fr .8fr auto; gap:12px; align-items: end; }
+    .field{ display:flex; flex-direction:column; gap:6px; }
+    label{ color:var(--muted); font-size:12px; }
+    input[type="number"]{
+      appearance: textfield; background:#0b1221; color:var(--text); border:1px solid rgba(255,255,255,0.1);
+      border-radius:10px; padding:10px 12px; outline:none; font-size:14px; transition: .15s border;
+    }
+    input[type="number"]:focus{ border-color:rgba(34,197,94,.8); }
+    input[type="range"]{ width:100%; }
+
+    .btn{
+      background:linear-gradient(90deg, #22c55e, #16a34a); color:white; border:none; padding:10px 14px; border-radius:10px;
+      cursor:pointer; font-weight:600; letter-spacing:.3px; box-shadow:0 6px 16px rgba(34,197,94,.25);
+    }
+    .btn:active{ transform: translateY(1px); }
+
+    .bar{ position:relative; margin-top:18px; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.08); }
+    .seg{ height: 18px; display:flex; align-items:center; justify-content:center; font-size:11px; color:#000000cc; font-weight:700; }
+    .seg.p1{ background: linear-gradient(90deg, var(--p1), #34d399); }
+    .seg.p2{ background: linear-gradient(90deg, var(--p2), #86efac); }
+    .seg.p3{ background: linear-gradient(90deg, var(--p3), #67e8f9); }
+    .seg.p4{ background: linear-gradient(90deg, var(--p4), #93c5fd); }
+    .seg.p5{ background: linear-gradient(90deg, var(--p5), #c4b5fd); }
+    .marker{ position:absolute; top:-6px; width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:8px solid #fff; filter: drop-shadow(0 0 3px rgba(0,0,0,.5)); }
+    .marker-line{ position:absolute; top:6px; bottom:0; width:2px; background:#ffffff; opacity:.7; }
+
+    .result{
+      margin-top:18px; display:flex; gap:16px; align-items:center; flex-wrap:wrap;
+      padding:12px 14px; background:#0b1221; border:1px solid rgba(255,255,255,0.08); border-radius:12px;
+    }
+    .chip{ padding:4px 10px; border-radius:999px; font-weight:700; font-size:12px; letter-spacing:.2px; }
+    .chip.p1{ background: #22c55e22; border:1px solid #22c55e55; color:#86efac; }
+    .chip.p2{ background: #22c55e22; border:1px solid #22c55e55; color:#bbf7d0; }
+    .chip.p3{ background: #06b6d422; border:1px solid #06b6d455; color:#67e8f9; }
+    .chip.p4{ background: #3b82f622; border:1px solid #3b82f655; color:#93c5fd; }
+    .chip.p5{ background: #8b5cf622; border:1px solid #8b5cf655; color:#c4b5fd; }
+    .t-big{ font-size:28px; font-weight:800; letter-spacing:.6px; }
+    .muted{ color:var(--muted); }
+    .note{ color:var(--warning); font-size:12px; }
+
+    .footer{ margin-top:10px; color:var(--muted); font-size:12px; }
+
+    @media (max-width: 720px){
+      .inputs{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>根据 BMI 查询最佳孕周时点</h1>
+      <div class="sub">基于你给出的分组边界与各组最佳时点，输入或拖动 BMI 可即时获得推荐。</div>
+
+      <div class="inputs">
+        <div class="field">
+          <label for="bmiNum">BMI 数值（27.901 – 39.520）</label>
+          <input id="bmiNum" type="number" min="0" max="100" step="0.001" placeholder="例如 31.8" />
+        </div>
+        <div class="field">
+          <label for="bmiRange">拖动调节</label>
+          <input id="bmiRange" type="range" min="27.901" max="39.520" step="0.001" />
+        </div>
+        <button class="btn" id="copyBtn">复制结果</button>
+      </div>
+
+      <!-- 分段色条 + 指示器 -->
+      <div class="bar" id="segBar" style="margin-top:14px;"></div>
+
+      <!-- 结果显示 -->
+      <div class="result" id="resultBox">
+        <span id="groupChip" class="chip">未选择</span>
+        <span id="tVal" class="t-big">—</span>
+        <span id="groupInfo" class="muted"></span>
+        <span id="rangeNote" class="note"></span>
+      </div>
+
+      <div class="footer">分组边界（五分位）: [27.901, 30.384, 31.464, 32.890, 34.556, 39.520]</div>
+    </div>
+  </div>
+
+  <!-- 新增：按年龄层查询最佳孕周时点（不改动上方原卡片） -->
+  <div class="container" style="margin-top:22px;">
+    <div class="card">
+      <h1>根据 年龄层 × BMI 查询最佳孕周时点</h1>
+      <div class="sub">选择年龄层，并输入或拖动 BMI，显示对应分组的推荐时点。PC1 公式仅做参考展示。</div>
+
+      <div class="inputs">
+        <div class="field">
+          <label for="ageSel2">年龄层</label>
+          <select id="ageSel2" style="background:#0b1221;color:#e5e7eb;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:10px 12px;">
+            <option value="lt30"><30</option>
+            <option value="ge30">>=30</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bmiNum2">BMI 数值（27.901 – 39.520）</label>
+          <input id="bmiNum2" type="number" min="0" max="100" step="0.001" placeholder="例如 31.2" />
+        </div>
+        <div class="field">
+          <label for="bmiRange2">拖动调节</label>
+          <input id="bmiRange2" type="range" min="27.901" max="39.520" step="0.001" />
+        </div>
+      </div>
+
+      <!-- 分段色条 + 指示器（随年龄层切换对应的最佳时点配置） -->
+      <div class="bar" id="segBar2" style="margin-top:14px;"></div>
+
+      <!-- 结果显示 -->
+      <div class="result" id="resultBox2">
+        <span id="groupChip2" class="chip">未选择</span>
+        <span id="tVal2" class="t-big">—</span>
+        <span id="groupInfo2" class="muted"></span>
+        <span id="ageNote2" class="note"></span>
+      </div>
+
+      <div class="footer">
+        分组边界（五分位，示例与上卡一致）: [27.901, 30.384, 31.464, 32.890, 34.556, 39.520]
+        <br/>
+        PC1（标准化变量）参考：
+        <div class="muted" style="margin-top:6px;">
+          年龄层 >=30：PC1 = -0.2205·Z[Y] + 0.5703·Z[BMI] + 0.4401·Z[身高] + 0.6574·Z[体重] - 0.0185·Z[GC]<br/>
+          年龄层 <30：PC1 = -0.1600·Z[Y] + 0.5560·Z[BMI] + 0.4355·Z[身高] + 0.6894·Z[体重] + 0.0166·Z[GC]
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 配置：边界与各组最佳时点
+    const edges = [27.901, 30.384, 31.464, 32.890, 34.556, 39.520];
+    const groups = [
+      { id: 'P1', color: 'p1', bestT: 13.57, label: '[27.901, 30.384)' },
+      { id: 'P2', color: 'p2', bestT: 13.00, label: '[30.384, 31.464)' },
+      { id: 'P3', color: 'p3', bestT: 14.00, label: '[31.464, 32.890)' },
+      { id: 'P4', color: 'p4', bestT: 14.14, label: '[32.890, 34.556)' },
+      { id: 'P5', color: 'p5', bestT: 11.43, label: '[34.556, 39.520]' }, // 末组右侧闭区间
+    ];
+
+    // 构造分段条
+    const segBar = document.getElementById('segBar');
+    const totalSpan = edges[edges.length - 1] - edges[0];
+    const frag = document.createDocumentFragment();
+    for(let i=0;i<groups.length;i++){
+      const widthPct = ((edges[i+1] - edges[i]) / totalSpan) * 100;
+      const d = document.createElement('div');
+      d.className = `seg ${groups[i].color}`;
+      d.style.width = widthPct + '%';
+      d.textContent = groups[i].id;
+      d.title = `${groups[i].id} ${groups[i].label} → 最佳T=${groups[i].bestT}周`;
+      frag.appendChild(d);
+    }
+    // 指示器
+    const marker = document.createElement('div');
+    marker.className = 'marker';
+    marker.style.left = '0%';
+    const markerLine = document.createElement('div');
+    markerLine.className = 'marker-line';
+    markerLine.style.left = '0%';
+    segBar.appendChild(frag);
+    segBar.appendChild(marker);
+    segBar.appendChild(markerLine);
+
+    // 交互逻辑
+    const inputNum = document.getElementById('bmiNum');
+    const inputRange = document.getElementById('bmiRange');
+    const chip = document.getElementById('groupChip');
+    const tVal = document.getElementById('tVal');
+    const info = document.getElementById('groupInfo');
+    const note = document.getElementById('rangeNote');
+    const copyBtn = document.getElementById('copyBtn');
+
+    function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+
+    function bmiToGroup(bmi){
+      if (isNaN(bmi)) return { idx:-1, group:null, oob:true };
+      let oob = false;
+      if (bmi < edges[0]) { bmi = edges[0]; oob = true; }
+      if (bmi > edges[edges.length-1]) { bmi = edges[edges.length-1]; oob = true; }
+      for(let i=0;i<groups.length;i++){
+        const left = edges[i], right = edges[i+1];
+        const includeRight = (i === groups.length - 1);
+        if ((bmi >= left) && (includeRight ? (bmi <= right) : (bmi < right))) {
+          return { idx:i, group:groups[i], oob, bmi };
+        }
+      }
+      return { idx:-1, group:null, oob:true };
+    }
+
+    function update(bmiRaw){
+      if (bmiRaw === '' || bmiRaw === null || typeof bmiRaw === 'undefined'){
+        chip.className = 'chip'; chip.textContent = '未选择';
+        tVal.textContent = '—'; info.textContent = ''; note.textContent='';
+        marker.style.left = '0%'; markerLine.style.left = '0%';
+        return;
+      }
+      let bmi = parseFloat(bmiRaw);
+      const res = bmiToGroup(bmi);
+      // 指示器位置
+      const pct = ((clamp(bmi, edges[0], edges[edges.length-1]) - edges[0]) / totalSpan) * 100;
+      marker.style.left = `calc(${pct}% - 6px)`; // 减去箭头宽度一半
+      markerLine.style.left = `calc(${pct}%)`;
+
+      if (!res.group){
+        chip.className = 'chip'; chip.textContent = '未匹配';
+        tVal.textContent = '—'; info.textContent = '';
+        note.textContent = 'BMI 超出可用范围';
+        return;
+      }
+
+      chip.className = `chip ${res.group.color}`;
+      chip.textContent = `${res.group.id}`;
+      tVal.textContent = `最佳T = ${res.group.bestT.toFixed(2)} 周`;
+      info.textContent = `区间 ${res.group.label}`;
+      note.textContent = res.oob ? '提示：输入越界，已就近映射到边界组。' : '';
+    }
+
+    inputNum.addEventListener('input', e=>{
+      inputRange.value = e.target.value || '';
+      update(e.target.value);
+    });
+    inputRange.addEventListener('input', e=>{
+      inputNum.value = e.target.value;
+      update(e.target.value);
+    });
+
+    copyBtn.addEventListener('click', async ()=>{
+      const bmi = inputNum.value;
+      const res = bmiToGroup(parseFloat(bmi));
+      if (!res.group){ alert('请先输入合法的 BMI'); return; }
+      const text = `BMI=${parseFloat(bmi).toFixed(3)} → 组别 ${res.group.id}，最佳T=${res.group.bestT.toFixed(2)}周，区间${res.group.label}`;
+      try{ await navigator.clipboard.writeText(text); copyBtn.textContent = '已复制'; setTimeout(()=>copyBtn.textContent='复制结果', 1400); }
+      catch{ alert(text); }
+    });
+
+    // 默认给个中位数示例
+    const demo = ((edges[0]+edges[edges.length-1])/2).toFixed(3);
+    inputNum.value = demo; inputRange.value = demo; update(demo);
+
+    // ===== 新卡片：年龄层 × BMI 查询 =====
+    const edges2 = [27.901, 30.384, 31.464, 32.890, 34.556, 39.520];
+    // 各年龄层对应的每个 BMI 组最佳时点（P1..P5）。数据来自你的分析结果摘要。
+    const bestTByAge = {
+      lt30: [13.57, 13.00, 14.00, 14.00, 16.14], // <30: P1..P5
+      ge30: [13.57, 15.00, 15.00, 14.14, 11.43]  // >=30: P1..P5
+    };
+
+    const segBar2 = document.getElementById('segBar2');
+    const ageSel2 = document.getElementById('ageSel2');
+    const inputNum2 = document.getElementById('bmiNum2');
+    const inputRange2 = document.getElementById('bmiRange2');
+    const chip2 = document.getElementById('groupChip2');
+    const tVal2 = document.getElementById('tVal2');
+    const info2 = document.getElementById('groupInfo2');
+    const ageNote2 = document.getElementById('ageNote2');
+
+    const totalSpan2 = edges2[edges2.length - 1] - edges2[0];
+
+    function buildGroupsForAge(ageKey){
+      const times = bestTByAge[ageKey];
+      return [
+        { id:'P1', color:'p1', bestT:times[0], label:`[${edges2[0]}, ${edges2[1]})` },
+        { id:'P2', color:'p2', bestT:times[1], label:`[${edges2[1]}, ${edges2[2]})` },
+        { id:'P3', color:'p3', bestT:times[2], label:`[${edges2[2]}, ${edges2[3]})` },
+        { id:'P4', color:'p4', bestT:times[3], label:`[${edges2[3]}, ${edges2[4]})` },
+        { id:'P5', color:'p5', bestT:times[4], label:`[${edges2[4]}, ${edges2[5]}]` },
+      ];
+    }
+
+    function rebuildSegBar2(){
+      segBar2.innerHTML = '';
+      const frag2 = document.createDocumentFragment();
+      const ageKey = ageSel2.value;
+      const groups2 = buildGroupsForAge(ageKey);
+      for(let i=0;i<groups2.length;i++){
+        const w = ((edges2[i+1] - edges2[i]) / totalSpan2) * 100;
+        const d = document.createElement('div');
+        d.className = `seg ${groups2[i].color}`;
+        d.style.width = w + '%';
+        d.textContent = groups2[i].id;
+        d.title = `${groups2[i].id} ${groups2[i].label} → 最佳T=${groups2[i].bestT}周`;
+        frag2.appendChild(d);
+      }
+      const marker2 = document.createElement('div');
+      marker2.className = 'marker';
+      marker2.id = 'marker2';
+      marker2.style.left = '0%';
+      const markerLine2 = document.createElement('div');
+      markerLine2.className = 'marker-line';
+      markerLine2.id = 'markerLine2';
+      markerLine2.style.left = '0%';
+      segBar2.appendChild(frag2);
+      segBar2.appendChild(marker2);
+      segBar2.appendChild(markerLine2);
+    }
+
+    function bmiToGroup2(bmi){
+      if (isNaN(bmi)) return { idx:-1, oob:true };
+      let oob = false;
+      if (bmi < edges2[0]) { bmi = edges2[0]; oob = true; }
+      if (bmi > edges2[edges2.length-1]) { bmi = edges2[edges2.length-1]; oob = true; }
+      for(let i=0;i<5;i++){
+        const left = edges2[i], right = edges2[i+1];
+        const includeRight = (i === 4);
+        if ((bmi >= left) && (includeRight ? (bmi <= right) : (bmi < right))){
+          return { idx:i, bmi, oob };
+        }
+      }
+      return { idx:-1, oob:true };
+    }
+
+    function update2(bmiRaw){
+      const ageKey = ageSel2.value;
+      const groups2 = buildGroupsForAge(ageKey);
+      const marker2 = document.getElementById('marker2');
+      const markerLine2 = document.getElementById('markerLine2');
+      if (bmiRaw === '' || bmiRaw === null || typeof bmiRaw === 'undefined'){
+        chip2.className = 'chip'; chip2.textContent = '未选择';
+        tVal2.textContent = '—'; info2.textContent = ''; ageNote2.textContent='';
+        marker2.style.left = '0%'; markerLine2.style.left = '0%';
+        return;
+      }
+      let bmi = parseFloat(bmiRaw);
+      const res = bmiToGroup2(bmi);
+      const pct = ((Math.min(edges2[edges2.length-1], Math.max(edges2[0], bmi)) - edges2[0]) / totalSpan2) * 100;
+      marker2.style.left = `calc(${pct}% - 6px)`;
+      markerLine2.style.left = `calc(${pct}%)`;
+      if (res.idx < 0){
+        chip2.className = 'chip'; chip2.textContent = '未匹配';
+        tVal2.textContent = '—'; info2.textContent = '';
+        ageNote2.textContent = 'BMI 超出可用范围';
+        return;
+      }
+      const g = groups2[res.idx];
+      chip2.className = `chip ${g.color}`;
+      chip2.textContent = `${g.id}`;
+      tVal2.textContent = `最佳T = ${g.bestT.toFixed(2)} 周`;
+      info2.textContent = `年龄层 ${ageKey === 'lt30' ? '<30' : '>=30'}，区间 ${g.label}`;
+      ageNote2.textContent = res.oob ? '提示：输入越界，已就近映射到边界组。' : '';
+    }
+
+    // 事件绑定
+    ageSel2.addEventListener('change', ()=>{
+      rebuildSegBar2();
+      update2(inputNum2.value);
+    });
+    inputNum2.addEventListener('input', e=>{
+      inputRange2.value = e.target.value || '';
+      update2(e.target.value);
+    });
+    inputRange2.addEventListener('input', e=>{
+      inputNum2.value = e.target.value;
+      update2(e.target.value);
+    });
+
+    // 初始化
+    rebuildSegBar2();
+    const demo2 = ((edges2[0]+edges2[edges2.length-1])/2).toFixed(3);
+    inputNum2.value = demo2; inputRange2.value = demo2; update2(demo2);
+  </script>
+</body>
+</html>
+
