@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__web-search-prime__webSearchPrime",
+      "Bash(git checkout:*)",
+      "Bash(npm init:*)",
+      "Bash(npm install:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(npm run dev:*)",
+      "Bash(timeout:*)",
+      "Bash(ping:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill:*)",
+      "Bash(if:*)",
+      "Bash(then rm -rf .next)",
+      "Bash(fi:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(wc:*)",
+      "Bash(dir:*)",
+      "Bash(for:*)",
+      "Bash(do sed:*)",
+      "Bash(done:*)",
+      "Bash(find . -name \"page.tsx\" -exec grep -l \"IframeWrapper\\\\|html/\" {} ;)",
+      "Bash(find . -name \"page.tsx\" -exec grep -l \"index\\\\.html\\\\|index\\\\.php\" {} ;)",
+      "Bash(npm run build)",
+      "Bash(find:*)",
+      "Bash(ls:*)",
+      "Bash(git ls-files:*)",
+      "Bash(npm create next-app@latest:*)"
+    ]
+  }
+}
