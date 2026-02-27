@@ -26,7 +26,10 @@
   "name": "aiu-website",
   "private": "true",
   "scripts": {
-    "start": "serve -l 5173 .",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
     "docs:gen": "node scripts/gen-docs-json.js"
   },
   "version": "1.0.0",
