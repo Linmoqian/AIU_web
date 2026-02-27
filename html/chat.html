@@ -127,6 +127,8 @@
       ensure('https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js', function(){ return !!(window.hljs && hljs.highlight); });
     })();
   </script>
+  <!-- 加载配置文件（如果存在） -->
+  <script src="../js/config.js" onerror="void(0)"></script>
 </head>
 <body>
   <div class="stage">
@@ -230,9 +232,10 @@
       inputEl.disabled = true; if (sendBtn) sendBtn.style.pointerEvents='none';
     }
 
-    // Dify API（可替换为你的后端代理）
-    const API_URL = 'https://api.dify.ai/v1/chat-messages';
-    const API_KEY = 'your-dify-api-key-here'; // 请在此处配置你的Dify API Key（不要提交到公开仓库）
+    // Dify API 配置：优先从 js/config.js 读取，否则使用占位符
+    // 请创建 js/config.js 并填写你的实际配置（详见 js/config.example.js）
+    const API_KEY = (window.AIU_CONFIG && window.AIU_CONFIG.dify && window.AIU_CONFIG.dify.apiKey) || 'your-dify-api-key-here';
+    const API_URL = (window.AIU_CONFIG && window.AIU_CONFIG.dify && window.AIU_CONFIG.dify.apiUrl) || 'https://api.dify.ai/v1/chat-messages';
     // let conversationId = ''; // This line is now redundant as conversationId is managed locally
 
     function scrollToBottom(){ bodyEl.scrollTop = bodyEl.scrollHeight; }

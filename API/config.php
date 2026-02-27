@@ -1,12 +1,18 @@
 <?php
 // 数据库配置（建议上线时改为读取环境变量）
 // 你可在部署环境设置同名环境变量覆盖默认值
+// 或创建 config.local.php 文件定义本地配置（不会被提交到 Git）
 
 $DB_HOST = getenv('DB_HOST') ?: 'localhost';
 $DB_PORT = getenv('DB_PORT') ?: '3306';
 $DB_USER = getenv('DB_USER') ?: 'root';
 $DB_PASS = getenv('DB_PASS') ?: 'your_password_here';
 $DB_NAME = getenv('DB_NAME') ?: 'aiu';
+
+// 加载本地配置文件（如果存在）
+if (file_exists(__DIR__ . '/config.local.php')) {
+    include __DIR__ . '/config.local.php';
+}
 
 function get_pdo(): PDO {
   global $DB_HOST, $DB_PORT, $DB_USER, $DB_PASS, $DB_NAME;

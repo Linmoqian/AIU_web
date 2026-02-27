@@ -34,9 +34,14 @@ yarn-error.log*
 *.rar
 *.7z
 
-# 个人配置文件示例
+# 个人配置文件（包含敏感信息，永不提交）
 config.local.php
+js/config.js
 chat.local.html
+
+# 本地配置备份
+*.local.*
+*.bak.local.*
 
 # PHP缓存
 *.php~

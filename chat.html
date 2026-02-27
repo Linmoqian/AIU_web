@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <title>我的 AI 聊天机器人</title>
+  <!-- 加载配置文件（如果存在） -->
+  <script src="js/config.js" onerror="void(0)"></script>
   <style>
     body {
       margin: 0;
@@ -173,10 +175,11 @@
   </div>
 
   <script>
-    // 请在此处配置你的Dify API Key（不要提交到公开仓库）
-    const API_KEY = "your-dify-api-key-here";
-    const API_URL = "https://api.dify.ai/v1/chat-messages";
-    
+    // 配置加载：优先从 js/config.js 读取，否则使用占位符
+    // 请创建 js/config.js 并填写你的实际配置（详见 js/config.example.js）
+    const API_KEY = (window.AIU_CONFIG && window.AIU_CONFIG.dify && window.AIU_CONFIG.dify.apiKey) || "your-dify-api-key-here";
+    const API_URL = (window.AIU_CONFIG && window.AIU_CONFIG.dify && window.AIU_CONFIG.dify.apiUrl) || "https://api.dify.ai/v1/chat-messages";
+
     let conversationId = "";
     const STORAGE_KEYS = { session: 'aiu_session' };
     function getSession(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.session)); } catch { return null; } }
